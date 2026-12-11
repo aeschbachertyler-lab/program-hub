@@ -92,7 +92,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
     <section class="board" aria-label="Defensive front">
       <div class="fig" id="fig"></div>
       <div class="tag" id="tag">Run</div>
-      <div class="key"><span><i style="background:var(--pt)"></i>Point</span><span><i style="background:var(--te)"></i>Y</span></div>
+      <div class="key"><span><i style="background:var(--pt)"></i>Point</span><span><i style="background:var(--te)"></i><b id="meKey" style="font-weight:600">Y</b></span></div>
     </section>
     <section class="panel">
       <div class="call" id="call"></div>
@@ -104,13 +104,13 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
       <div class="keylist" id="keyList" hidden></div>
       <div class="setup" id="setup">
         <label for="pack">Pack<select id="pack"></select></label>
-        <label for="mode">Rep type<select id="mode"><option value="live" selected>Live plays: snap it, the play stops, you decide</option><option value="mix">Mix of everything</option><option value="tap">Tap the field (timed)</option><option value="quiz">Quiz only (untimed)</option></select></label>
+        <label for="mode">Test<select id="mode"><option value="full" selected>Full rep: formation, play, point, live read</option><option value="formations">Formations</option><option value="plays">Plays and assignments</option><option value="points">Points and ID</option><option value="movement">Movement: live reads and reactions</option><option value="mix">Mix of everything</option></select></label>
         <div class="row2">
           <label for="secs">Tap-rep clock<select id="secs"><option value="10">10 sec</option><option value="8" selected>8 sec</option><option value="5">5 sec</option><option value="3">3 sec</option><option value="0">No clock</option></select></label>
           <label for="reps">Reps<select id="reps"><option value="10" selected>10</option><option value="20">20</option><option value="999">All</option></select></label>
         </div>
         <button class="ghost" id="keyBtn" type="button">See every question and answer</button>
-        <div class="note">Live plays: tap Snap, watch the pieces move, and the play stops for your decision. Quiz reps are untimed. Tap reps put the clock on the read: find the defender on the field and tap him. Answers come from the Spring 2026 Install 1 sheets (30/31, 40/41, Vet, Cheeks) and Coach’s reaction rules. The source shows after each rep.</div>
+        <div class="note">Full rep runs one play start to finish: name the formation, give your assignment, find the point, then make the live read. Quiz reps are untimed. Tap reps put the clock on the read: find the defender on the field and tap him. Answers come from the Spring 2026 Install 1 sheets (30/31, 40/41, Vet, Cheeks) and Coach’s reaction rules. The source shows after each rep.</div>
       </div>
     </section>
   </main>
@@ -410,7 +410,91 @@ const LIVE=[
   d:{W:[[[-.4,1.5],[-1.4,3.2]],[[-1.6,6]]],M:[[[0,2]]]},
   o:{Y:[[[-.7,3],[-1.6,6.8]],[[-1.7,14.5]]]}}
 ];
+// ---- Backside TE rules (Coach): C gap end crosses to B = let him go to the tackle; C gap end loops to D = sift;
+// D gap end crosses face into C = pick him up; while sifting, take whatever comes into the C gap next (-1, -2, late safety);
+// D gap player and nothing in C = hold presence on him and keep sifting.
+const BSP='You’re the backside Y on 30. Tap Snap. The play stops after the first steps.',BS30='Under Dice Lt <b>30</b> · backside Y';
+LIVE.push(
+ {kind:'run',cat:'Live: backside',form:'dice',front:'o30',fn:'Over',call:BS30,pre:BSP,q:'The C gap end crossed to the B gap. Tap who’s yours.',tgt:'W',
+  why:'The end went inside to the B gap, so let him go to the tackle. Take whatever shows up in the C gap next: here, the −1.',
+  d:{AA:[[[1.05,-.6]],[[1.15,-.9]]],W:[[[-1.4,-2]],[[-1.6,-2.4]]],M:[[[1.2,-.8]]],S:[[[1,-.4]]],$:[[[1,-.5]]]},o:{Y:[[[.3,.6]],[[1,2.9]]]}},
+ {kind:'run',cat:'Live: backside',form:'dice',front:'o30',fn:'Over',call:BS30,pre:BSP,q:'The C gap end looped out to the D gap. What do you do?',
+  opts:['Sift through, find the next C gap player','Chase him outside','Pass him to the tackle','Climb to the Mike'],
+  why:'He left the C gap for the D, so sift through and look for whatever comes into the C gap next.',
+  d:{AA:[[[-2.2,-.3]],[[-2.6,-.4]]],W:[[[1,-.8]]],M:[[[1.2,-.8]]],S:[[[1,-.4]]]},o:{Y:[[[.3,.5]],[[1.1,2.6]]]}},
+ {kind:'run',cat:'Live: backside',form:'dice',front:'og30',fn:'Over G',call:BS30,pre:BSP,q:'The D gap end crossed your face. Tap who’s yours.',tgt:'AA',
+  why:'He crossed your face into the C gap, so he’s a C gap player now. Pick him up.',
+  d:{AA:[[[1.8,-.3]],[[1.9,-.5]]],W:[[[1,-.8]]],M:[[[1.2,-.8]]],S:[[[1,-.4]]]},o:{Y:[[[.2,.5]],[[.8,1.5]]]}},
+ {kind:'run',cat:'Live: backside',form:'dice',front:'og30',fn:'Over G',call:BS30,pre:BSP,q:'The end stays in the D gap and nothing shows in the C gap. What do you do?',
+  opts:['Hold presence on him and keep sifting for the C gap','Release to the second level','Chase him upfield','Cut him'],
+  why:'Hold presence on the D gap player so he doesn’t become a C gap player, and stay aware for whatever shows up in the C gap.',
+  d:{AA:[[[-.3,-.3]],[[-.4,-.5]]],W:[[[1.2,-.8]]],M:[[[1.4,-.8]]],$:[[[.5,-.4]]],S:[[[1,-.4]]]},o:{Y:[[[.1,.4]],[[-.2,1]]]}},
+ {kind:'run',cat:'Live: backside',form:'dice',front:'o30',fn:'Over',call:BS30,pre:BSP,q:'You sifted. Something is coming into the C gap late. Tap who’s yours.',tgt:'$',
+  why:'While you sift, you take whatever shows up in the C gap next. The $ rolled down late into the C gap, so he’s yours.',
+  d:{AA:[[[-2.2,-.3]]],W:[[[1.4,-.8]]],M:[[[1.2,-.8]]],S:[[[1,-.4]]],$:[[[0,-.2],[2.6,-2.2]],[[3.6,-2.8]]]},o:{Y:[[[.3,.5],[.9,1.2]],[[.9,2.4]]]}},
+ {kind:'run',cat:'Live: backside',form:'dare',front:'o40',fn:'Over',me:'H',call:'Under Dare Rt <b>40</b> · backside H',pre:'You’re the backside H on 40. Tap Snap. The play stops after the first steps.',
+  q:'The C gap end crossed to the B gap. Tap who’s yours.',tgt:'W',
+  why:'The end went inside to the B gap, so let him go to the tackle. Take whatever shows up in the C gap next: here, the −1.',
+  d:{AA:[[[1.6,-.4]],[[1.8,-.8]]],W:[[[-1.4,-1.8]],[[-1.6,-2.3]]],M:[[[1,-.8]]],F:[[[.8,-.4]]],S:[[[1,-.4]]]},o:{H:[[[.3,.8]],[[1,3.6]]]}}
+);
 LIVE.forEach(s=>{s.type='live';s.opts=s.opts||[];s.src=s.src||'Coach’s rule';s.view=s.kind==='run'?'box':'full';if(s.tgt)s.ti=FR[s.front].findIndex(d=>d[0]===s.tgt);PACKS.i1.reps.push(s)});
+const BSQ=(front,fn,q,opts,why,me)=>Object.assign(Q('Reaction',me?'dare':'dice',front,fn,me?'Under Dare Rt <b>40</b> · backside H':'Under Dice Lt <b>30</b> · backside Y',q,opts,why,'Coach’s rule'),me?{me}:{});
+PACKS.i1.reps.push(
+ BSQ('o30','Over','Backside on 30. The C gap end crosses to the B gap. What do you do?',['Let him go to the tackle, find the next C gap player','Chase him down the line','Stay on him','Release to the safety'],'C gap end crosses to the B gap: let him go to the tackle and look for the next C gap player.'),
+ BSQ('o30','Over','Backside on 30. The C gap end loops out to the D gap. What do you do?',['Sift through','Chase him outside','Pass him to the tackle','Hold him in the C gap'],'C gap end loops out to the D: sift through.'),
+ BSQ('og30','Over G','Backside on 30. The D gap end crosses your face into the C gap. What do you do?',['Pick him up','Let him go to the tackle','Sift through him','Climb to the −1'],'D gap end crosses face into the C gap: pick him up. He’s a C gap player now.'),
+ BSQ('o30','Over','While you sift, what are you looking for?',['Whatever comes into the C gap next: the −1, −2 or a late safety','The Mike','The end, wherever he goes','The first man outside you'],'You’re looking for whatever shows up in the C gap next: the −1, the −2, or a safety rolling down late.'),
+ BSQ('og30','Over G','D gap player outside you, nothing in the C gap. What do you do?',['Hold presence on him and keep sifting','Release to the second level','Kick him out','Cut him'],'Hold presence on the D gap player and keep sifting for the C gap.'),
+ BSQ('og30','Over G','Why hold presence on the D gap player?',['So he doesn’t become a C gap player','To set the edge for a bounce','To free up the tackle','So the QB can pull it'],'Hold presence so he doesn’t become a C gap player, and stay aware for whatever does.'),
+ BSQ('o40','Over','Backside H on 40. The C gap end crosses to the B gap. What do you do?',['Let him go to the tackle, find the next C gap player','Chase him down the line','Stay on him','Release to the safety'],'Same backside rule for the H: let him go to the tackle and look for the next C gap player.','H')
+);
+// ===== FORMATIONS test
+const grp=q=>q.chain!=null?'full':q.cat==='Formation'?'formations':(q.type==='tap'||q.cat==='Point')?'points':(q.type==='live'||['Reaction','2nd level','Coverage','LB read'].includes(q.cat))?'movement':'plays';
+const FMQ={dice:['Dice Lt',['Dice Lt','Dice Rt','Dip Lt','Dare Lt'],'Dice Lt: 2x2 with the Y and Z to the left, Y on the ball.'],
+ dare:['Dare Rt',['Dare Rt','Dare Lt','Dice Rt','Trips Rt'],'Dare Rt: 2x2 with the Y and Z to the right, H on the wing to the left.'],
+ trips:['Trips Rt',['Trips Rt','Trips Lt','Dare Rt','Dip Rt'],'Trips Rt: 3x1 with the Y, H and Z to the right.'],
+ dip:['Dip Lt',['Dip Lt','Dip Rt','Dice Lt','Trips Lt'],'Dip Lt: 2x2 with the Y and Z to the left, Y off the ball.']};
+const FSRC='Spring Install 1 · formation pages',DECK='TE Install #1 deck · cheat sheet';
+Object.entries(FMQ).forEach(([f,[nm,op,why]])=>PACKS.i1.reps.push({cat:'Formation',form:f,front:'2hi',fn:'2-high',view:'full',hideForm:true,call:'Read the look',q:'What is the formation?',opts:op,why,src:FSRC}));
+const AJ={div:'Field adjustment: #1 on the divide, #2 and #3 split the difference',weak:'Weak side adjustment: switch #1 and #2',strong:'Strong side adjustment: switch #1 and #2',buff:'Full formation adjustment: switch #1 and #2'};
+const W3=['3x1: Y, Z and H to the strength','2x2: Y and Z to the strength','3x0: Y aligns to the strength alone','Y and H align to the strength'];
+[['trips','Personnel','What is Regular personnel?',['1 RB (T), 1 TE (Y), 3 WR (Z, H, X)','1 RB (T), 0 TE, 4 WR','2 RB, 1 TE, 2 WR','1 RB, 2 TE, 2 WR'],'Regular (R): 1 RB (T), 1 TE (Y), 3 WR (Z, H, X).','Spring Install 1 · personnel'],
+ ['trips','Personnel','What is Speed personnel?',['1 RB (T), 0 TE, 4 WR (Z, Y, H, X)','1 RB (T), 1 TE (Y), 3 WR','2 RB, 0 TE, 3 WR','0 RB, 1 TE, 4 WR'],'Speed (S): 1 RB (T), 0 TE, 4 WR (Z, Y, H, X). The Y plays as a receiver.','Spring Install 1 · personnel'],
+ ['trips','Adjuster','What does DIVIDE tell you?',[AJ.div,AJ.weak,AJ.strong,AJ.buff],'Divide = field adjustment: #1 aligns on the divide, #2 and #3 split the difference.',FSRC],
+ ['dice','Adjuster','What does WEAK tell you?',[AJ.weak,AJ.strong,AJ.buff,AJ.div],'Weak = a weak side formation adjustment: switch #1 and #2.',FSRC],
+ ['trips','Adjuster','What does STRONG tell you?',[AJ.strong,AJ.weak,AJ.buff,AJ.div],'Strong = a strong side formation adjustment: switch #1 and #2.',FSRC],
+ ['dice','Adjuster','What does BUFF tell you?',[AJ.buff,AJ.weak,AJ.strong,AJ.div],'Buff = a full formation adjustment: switch #1 and #2.',FSRC],
+ ['dip','Motion','What is SHORT motion?',['The tag WR motions toward the ball, snap point based on the play','The tag WR motions away from the ball','The Y motions across the formation','The back motions out of the backfield'],'SHORT: the tag WR motions toward the ball. The snap point is based on the play.',FSRC],
+ ['dice','Cheat sheet','Where does the Y align?',['Always to the strength call','Always to the field','Always to the boundary','Opposite the strength call'],'The Y always goes to the strength call.',DECK],
+ ['trips','Cheat sheet','What are T words?',W3,'T words are 3x1: Y, Z and H align to the strength.',DECK],
+ ['dip','Cheat sheet','What are D words?',[W3[1],W3[0],W3[2],W3[3]],'D words are 2x2: Y and Z align to the strength.',DECK],
+ ['dice','Cheat sheet','What are C words?',[W3[2],W3[0],W3[1],W3[3]],'C words are 3x0: the Y aligns to the strength alone.',DECK],
+ ['dare','Cheat sheet','What are H words?',[W3[3],W3[0],W3[1],W3[2]],'H words: the Y and H align to the strength.',DECK]
+].forEach(([f,sub,q,opts,why,src])=>PACKS.i1.reps.push({cat:'Formation',form:f,front:'2hi',fn:'2-high',view:'full',call:`Formations · ${sub}`,q,opts,why,src}));
+// ===== FULL REP: one play start to finish, built on each live play
+LIVE.forEach((s,k)=>{
+  const nm=FMQ[s.form],base={form:s.form,front:s.front,fn:s.fn,chain:k,me:s.me};let P,I;
+  if(s.kind==='run'){
+    const ti=FR[s.front].findIndex(d=>d[3]==='p');
+    const b30=s.form==='dice',bH=s.me==='H',PS='“Zone” PS D gap',BSC='“Zone” BS C gap';
+    P=b30?{call:'Under Dice Lt <b>30</b>',q:'You are the backside Y on 30. What is your assignment?',opts:[BSC,PS,'“Zone” BS B gap','No assignment (NA)'],why:'30/31 backside TE: “Zone” BS C gap.',src:'p. 5',view:'box'}
+     :bH?{call:'Under Dare Rt <b>40</b>',q:'You are the backside H on 40. What is your assignment?',opts:[BSC,PS,'“Zone” BS B gap','Lead through for the W'],why:'Backside TE on 40/41: “Zone” BS C gap.',src:'p. 7',view:'box'}
+     :{call:'Under Dare Rt <b>40</b>',q:'You are the playside Y on 40. What is your assignment?',opts:[PS,'“Zone” PS C gap',BSC,'Climb to the S'],why:'Playside TE on 40/41: “Zone” playside D gap.',src:'p. 7',view:'box'};
+    I={type:'tap',call:b30?'Under Dice Lt <b>30</b>':'Under Dare Rt <b>40</b>',q:'Tap the point.',opts:[],ti,why:`${b30?'30':'40'} vs ${s.fn}: the point is the ${FR[s.front][ti][0]}.`,src:{o30:'p. 5',og30:'p. 6',o40:'p. 7'}[s.front]||'p. 8',view:'box'};
+  }else if(s.form==='trips'){
+    P={call:'Trips Rt 60 <b>Vet</b>',q:'Trips Rt 60 Vet. You are the Y. What route?',opts:['Bender','Seam','Trace','Check sit'],why:'Trips Rt 60 Vet: Y bender, H seam, Z trace.',src:'p. 19',view:'full'};
+    I={call:'Trips Rt 60 <b>Vet</b>',q:'Count the safeties before the snap. What is the shell?',opts:['Two high','One high','Zero high'],why:'Two safeties deep before the snap. Now watch what they do after it.',src:'From the look on the field',view:'full'};
+  }else{
+    const out=s.front==='lbo';
+    P={call:'Dip Lt 60 <b>Vet</b> · Thumbs Rt',q:'Dip Lt 60 Vet, Thumbs Rt. You are the Y. What route?',opts:['Seam','Bender','Trace','Check sit'],why:'Dip Lt 60 Vet (Thumbs Rt): Y seam, H bender.',src:'p. 19',view:'full'};
+    I={call:'Dip Lt 60 <b>Vet</b> · Thumbs Rt',q:'Before the snap: where is the backer on you?',opts:out?['Outside leverage','Inside leverage','Head up on you','No backer on you']:['Inside leverage','Outside leverage','Head up on you','No backer on you'],
+      why:out?'He’s outside of you. Outside leverage with eyes on you usually means man.':'He’s inside of you, so expect him to work in and get hands on.',src:'Coach’s rule',view:'full'};
+  }
+  PACKS.i1.reps.push(Object.assign({},base,{cat:'Full rep 1/4 · Formation',view:'full',hideForm:true,call:'Read the look',q:'What is the formation?',opts:nm[1],why:nm[2],src:FSRC,step:1}));
+  PACKS.i1.reps.push(Object.assign({},base,P,{cat:'Full rep 2/4 · Play',step:2}));
+  PACKS.i1.reps.push(Object.assign({},base,I,{cat:'Full rep 3/4 · Point and ID',step:3}));
+  PACKS.i1.reps.push(Object.assign({},s,{cat:'Full rep 4/4 · Live read',chain:k,step:4}));
+});
 
 const $=id=>document.getElementById(id);
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -418,7 +502,7 @@ const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()
 let pk='i1',S={phase:'idle',deck:[0],i:0,score:0,streak:0,hits:0,times:[],missed:[]};
 let miss=ls.get('teRT.miss2',{}),t0=0,raf=0,dur=5000;
 const reps=()=>PACKS[pk].reps, cur=()=>reps()[S.deck[S.i]??0];
-$('pack').innerHTML=Object.entries(PACKS).map(([k,p])=>`<option value="${k}">${p.name} · ${p.reps.length} reps</option>`).join('');
+$('pack').innerHTML=Object.entries(PACKS).map(([k,p])=>`<option value="${k}">${p.name} · ${p.reps.filter(q=>q.chain==null).length} reps</option>`).join('');
 
 const fig=$('fig');
 function draw(){
@@ -442,9 +526,10 @@ function draw(){
   if(lv>0){
     const trail=(sp,x,y,col,w,op)=>{if(!sp)return;const pts=[];for(let k=0;k<=24;k++){const[a,b]=lpos(sp,x,y,lv*k/24);pts.push(`${X(a).toFixed(1)},${Y(b).toFixed(1)}`)}g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="6 5" opacity="${op}"/>`};
     defs.forEach(d=>{if(lk.d&&lk.d[d[0]])trail(lk.d[d[0]],d[1],d[2],'var(--def)',2,.55)});
-    const ye=FM[lk.form].p.find(q=>q[3]);if(ye)trail(oSpec(lk,'Y','Y'),ye[1],ye[2],'var(--te)',3,.9);
+    const me=lk.me||'Y',ye=FM[lk.form].p.find(q=>q[0]===me);if(ye)trail(oSpec(lk,me,ye[4]),ye[1],ye[2],'var(--te)',3,.9);
   }
   FM[lk.form].p.forEach(([l,x,y,te,key])=>{
+    if(lk.me)te=l===lk.me?1:0;
     if(live)[x,y]=lpos(oSpec(lk,l,key),x,y,lv);
     if(!inView(x,y))return;
     const px=X(x),py=Y(y),sq=l==='C',sd=key&&shade[key];
@@ -466,7 +551,7 @@ function draw(){
     if(blz&&!(lv>0))g+=`<path d="M${X(x)} ${Y(y)+rr} L${X(x-1.6)} ${Y(1.9)}" stroke="var(--def)" stroke-width="3" marker-end="url(#bh)"/>`;
     g+=`<g transform="translate(${X(x)},${Y(y)})"><circle r="${rr}" fill="${fill}" stroke="#fff" stroke-width="1.5"/><text y="${fs*.36}" text-anchor="middle" font-size="${l.length>1?fs-1:fs}" font-weight="800" fill="${ink}">${l}</text>${S.phase==='live'&&(tap||(live&&S.sub==='freeze'&&lk.ti!=null))?`<circle class="hit" data-i="${i}" r="${rr*1.5}" fill="transparent" style="cursor:pointer"/>`:''}</g>`;
   });
-  fig.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${lk.fn} front vs ${FM[lk.form].n}"><defs><marker id="bh" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--def)"/></marker></defs>${g}</svg>`;
+  fig.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${lk.fn} front vs ${lk.hideForm?'the offense':FM[lk.form].n}"><defs><marker id="bh" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--def)"/></marker></defs>${g}</svg>`;
 }
 const ro=new ResizeObserver(draw);ro.observe(fig);
 
@@ -477,7 +562,7 @@ function stats(){
 }
 function show(live){
   const lk=cur();
-  $('tag').textContent=lk.cat;$('call').innerHTML=`${lk.call}<br><span style="color:var(--mute)">${FM[lk.form].n} · vs ${lk.fn}</span>`;$('q').textContent=lk.type==='live'?lk.pre:lk.q;
+  $('tag').textContent=lk.cat;$('meKey').textContent=lk.me||'Y';$('call').innerHTML=lk.hideForm?lk.call:`${lk.call}<br><span style="color:var(--mute)">${FM[lk.form].n} · vs ${lk.fn}</span>`;$('q').textContent=lk.type==='live'?lk.pre:lk.q;
   const isTap=lk.type==='tap',isLive=lk.type==='live';
   const order=shuffle(lk.opts.map((_,i)=>i));
   $('opts').innerHTML=order.map((k,n)=>`<button class="opt" data-k="${k}" ${live?'':'disabled'}><kbd>${n+1}</kbd><span></span></button>`).join('');
@@ -488,9 +573,13 @@ function show(live){
   draw();stats();
 }
 function start(ids){
-  const n=+$('reps').value,md=$('mode').value;
-  const pool=reps().map((_,i)=>i).filter(i=>md==='mix'||md===(reps()[i].type||'quiz'));
-  S={phase:'live',deck:ids||shuffle(pool).slice(0,n),i:0,score:0,streak:0,hits:0,times:[],missed:[]};
+  const n=+$('reps').value,md=$('mode').value;let deck;
+  if(ids)deck=ids;
+  else if(md==='full'){
+    const ks=shuffle([...new Set(reps().filter(q=>q.chain!=null).map(q=>q.chain))]).slice(0,n>=999?99:Math.max(1,Math.round(n/4)));
+    deck=[];ks.forEach(k=>reps().map((q,i)=>[q,i]).filter(([q])=>q.chain===k).sort((a,b)=>a[0].step-b[0].step).forEach(([,i])=>deck.push(i)));
+  }else deck=shuffle(reps().map((_,i)=>i).filter(i=>{const g=grp(reps()[i]);return g!=='full'&&(md==='mix'||md===g)})).slice(0,n);
+  S={phase:'live',deck,i:0,score:0,streak:0,hits:0,times:[],missed:[]};
   rep();
 }
 function rep(){S.tapPick=null;LV_T=0;S.sub='pre';const tp=cur().type==='tap',lvr=cur().type==='live';dur=tp?+$('secs').value*1000:0;S.phase='live';show(true);$('quit').hidden=false;$('go').textContent=lvr?'Snap':dur?'Skip':tp?'Tap a defender':'Pick an answer';t0=performance.now();cancelAnimationFrame(raf);if(dur)tick()}
@@ -509,7 +598,7 @@ function answer(k){
   const fb=$('fb');fb.hidden=false;fb.className='fb '+(ok?'ok':'bad');
   fb.innerHTML='<strong></strong><span></span><small></small>';
   fb.querySelector('strong').textContent=ok?`Correct · ${(ms/1000).toFixed(1)} s`:(k<0?'Too slow':'Wrong');
-  fb.querySelector('span').textContent=lk.why;
+  fb.querySelector('span').textContent=ok?lk.why:`${lk.opts.length?`The answer: ${lk.opts[0]}.`:`The answer: the ${FR[lk.front][lk.ti][0]}.`} ${lk.why}`;
   fb.querySelector('small').textContent=lk.src.startsWith('p.')?`Spring Install 1 · ${lk.src}`:lk.src;
   if(lk.type==='tap')draw();
   if(lk.type==='live')animate(1,2,lk.kind==='run'?1100:1500,()=>$('fb').scrollIntoView({block:'nearest',behavior:'smooth'}));
@@ -523,6 +612,8 @@ function done(){
   const n=S.deck.length,avg=S.times.length?(S.times.reduce((a,b)=>a+b,0)/S.times.length/1000).toFixed(1)+'s':'–';
   const sum=$('sum');sum.hidden=false;
   sum.innerHTML=`<h2>${S.hits}/${n} correct</h2><div class="row"><div class="stat"><b>${S.score}</b><span>Score</span></div><div class="stat"><b>${n?Math.round(100*S.hits/n):0}%</b><span>Accuracy</span></div><div class="stat"><b>${avg}</b><span>Avg time</span></div></div><div id="ml"></div>`;
+  const ch={};S.deck.forEach(id=>{const q=reps()[id];if(q.chain==null)return;ch[q.chain]=ch[q.chain]||{ok:true};if(S.missed.includes(id))ch[q.chain].ok=false});
+  const cv=Object.values(ch);if(cv.length){const pc=document.createElement('div');pc.className='note';pc.style.marginBottom='8px';pc.textContent=`Clean full reps, all 4 steps right: ${cv.filter(c=>c.ok).length} of ${cv.length}`;sum.insertBefore(pc,$('ml'))}
   const ml=$('ml');
   if(S.missed.length){ml.innerHTML='<div class="note">Missed this drill:</div><ul></ul>';
     const ul=ml.querySelector('ul');S.missed.forEach(id=>{const li=document.createElement('li');li.textContent=`${reps()[id].cat}: ${reps()[id].q}`;ul.appendChild(li)})}
@@ -544,7 +635,7 @@ $('keyBtn').onclick=()=>{
   const kl=$('keyList');
   if(!kl.hidden){kl.hidden=true;$('keyBtn').textContent='See every question and answer';return}
   const strip=s=>s.replace(/<[^>]+>/g,'');
-  const groups={};reps().forEach(q=>(groups[q.cat]=groups[q.cat]||[]).push(q));
+  const groups={};reps().filter(q=>q.chain==null).forEach(q=>(groups[q.cat]=groups[q.cat]||[]).push(q));
   kl.innerHTML='';
   Object.entries(groups).forEach(([cat,qs])=>{
     const h3=document.createElement('h3');h3.textContent=`${cat} (${qs.length})`;kl.appendChild(h3);
