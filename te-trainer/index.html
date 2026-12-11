@@ -94,7 +94,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
 
 <div class="wrap">
   <header class="top">
-    <div class="brand"><span class="badge">RMU</span><h1>Blue Collar<small id="packName">Spring Install 1</small></h1></div>
+    <div class="brand"><span class="badge">RMU</span><h1>Blue Collar<small id="packName">Install 1 + Pass Game</small></h1></div>
     <div class="stats">
       <div class="stat"><b id="sRep">1/10</b><span>Rep</span></div>
       <div class="stat"><b id="sScore">0</b><span>Score</span></div>
@@ -103,10 +103,10 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
   </header>
 
   <section class="intro" id="intro" hidden>
-    <div class="hero"><div><h2>Blue Collar</h2><p>RMU tight ends, Spring Install 1. See the look, know your job, make the read.</p></div></div>
+    <div class="hero"><div><h2>Blue Collar</h2><p>RMU tight ends: Spring Install 1, the Pass Game Master and our terms. See the look, know your job, make the read.</p></div></div>
     <h3>Set up a drill</h3>
     <ol>
-      <li><b>Pick a test.</b> <b>Full rep</b> runs one play start to finish: name the formation, give your assignment, find the point, then make the live read. Or work one skill: <b>Formations</b>, <b>Plays and assignments</b>, <b>Points and ID</b>, or <b>Movement</b>.</li>
+      <li><b>Pick a test.</b> <b>Full rep</b> runs one play start to finish: name the formation, give your assignment, find the point, then make the live read. Or work one skill: <b>Formations</b>, <b>Plays and assignments</b>, <b>Points and ID</b>, <b>Movement</b>, or <b>RMU terms</b>.</li>
       <li><b>Pick how many reps:</b> 10, 20 or All.</li>
       <li><b>Set the clock.</b> Only tap-the-field reps are timed (8 seconds to start). Pick No clock while you're learning. Questions are never timed.</li>
       <li>Hit <b>Clock in</b>.</li>
@@ -145,7 +145,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
       <div class="keylist" id="keyList" hidden></div>
       <div class="setup" id="setup">
         <label for="pack">Pack<select id="pack"></select></label>
-        <label for="mode">Test<select id="mode"><option value="full" selected>Full rep: all four steps</option><option value="formations">Formations</option><option value="plays">Plays and assignments</option><option value="points">Points and ID</option><option value="movement">Movement: live reads and reactions</option><option value="mix">Mix of everything</option></select></label>
+        <label for="mode">Test<select id="mode"><option value="full" selected>Full rep: all four steps</option><option value="formations">Formations</option><option value="plays">Plays and assignments</option><option value="points">Points and ID</option><option value="movement">Movement: live reads and reactions</option><option value="terms">RMU terms and adjusters</option><option value="mix">Mix of everything</option></select></label>
         <div class="row2">
           <label for="secs">Tap-rep clock<select id="secs"><option value="10">10 sec</option><option value="8" selected>8 sec</option><option value="5">5 sec</option><option value="3">3 sec</option><option value="0">No clock</option></select></label>
           <label for="reps">Reps<select id="reps"><option value="10" selected>10</option><option value="20">20</option><option value="999">All</option></select></label>
@@ -205,7 +205,7 @@ const FM={
 
 // ===== PACKS: every answer is from the Spring 2026 Install 1 PDF. Correct answer is always listed first.
 const Q=(cat,form,front,fn,call,q,opts,why,src,o={})=>({cat,form,front,fn,call,q,opts,why,src,r:o.r});
-const PACKS={i1:{name:'Spring Install 1',reps:[
+const PACKS={i1:{name:'Install 1 + Pass Game',reps:[
  // ---- 40/41 Tight Zone (TE): Y is playside
  Q('Assignment','dare','o40','Over','Under Dare Rt <b>40</b> · Tight Zone (TE)','You are the playside Y. What is your assignment?',
   ['“Zone” PS D gap','“Zone” PS C gap','“Zone” BS C gap','Climb to the S'],'Playside TE on 40/41: “Zone” playside D gap.','p. 7'),
@@ -522,8 +522,68 @@ PACKS.i1.reps.push(
  NF('Protection','<b>50s</b> protection','How many protect in 50s?',['5 man: the OL','6 man: the OL plus the RB','7 man: OL, RB and Y','4 man: the OL minus the center'],'50s: 5 man protection. The OL have the 4 down plus the point, and the backside has the 2 inside-most rushers.','p. 13'),
  NF('Protection','<b>60s / 50s</b> · 4 down','4 down front. Where does the point start?',['1st playside LB','The Mike, always','The most dangerous rusher','The safety'],'4 down: the starting point is the 1st playside LB. Move it to the most dangerous with directional codes.','p. 11')
 );
+// ===== PASS GAME MASTER (Drive: 06. Pass Game Master.pdf)
+const PG=n=>`Pass Game Master · p. ${n}`,CT='Coach’s terms';
+const RT=['Arrow','Sit at 6','Space at the hash','Escort block'];
+PACKS.i1.reps.push(
+ NF('Pass game','<b>Spacing</b> (3x1)','Spacing from a 3x1. You are #3. What route?',['Arrow','Sit at 6','Space at the hash (8)','Escort block'],'Spacing: #1 space, #2 sit, #3 arrow.',PG(3)),
+ NF('Pass game','<b>Spacing</b>','Spacing with a tag. Who runs the sit?',['The tagged receiver','Always #2','Always #3','The back'],'Spacing: the tag has the sit.',PG(3)),
+ NF('Pass game','Dice Lt 356 <b>Snag</b>','You are the Y. What route?',['Corner (12, front pylon)','Replace','Arrow','Sit at 6'],'Dice Lt 356 Snag: Y corner, Z replace, T arrow.',PG(6)),
+ NF('Pass game','Trips Rt Stash 356 <b>Snag</b>','You are the Y. What route?',['Arrow','Corner','Replace','Slot fade'],'Trips Rt Stash 356 Snag: Y arrow, H corner, Z replace.',PG(6)),
+ NF('Pass game','Dice Lt Cheeks 30 <b>Spot</b>','You are the Y. What route?',['Slam flat','Replace','Over','In'],'Dice Lt Cheeks 30 Spot: Y slam flat, Z replace, H over, X in.',PG(7)),
+ NF('Pass game','<b>Stick</b> (3x)','Stick from a 3x. You are #3. What route?',['Stick at 6 (match)','Diagonal','PRG','Arrow'],'Stick 3x: #3 stick, #2 diagonal, #1 PRG.',PG(14)),
+ NF('Pass game','<b>Stick</b> (2x)','Stick from a 2x. You are #2. What route?',['Arrow','Stick at 6','Diagonal','PRG'],'Stick 2x: #2 arrow, #1 stick.',PG(14)),
+ NF('Pass game','Duo Rt Stash 356 <b>Stoke</b>','You are the Y. What route?',['Stick at 6','Quote (locked)','Sit','Check sit'],'Duo Rt Stash 356 Stoke: Y stick, Z quote (locked).',PG(15)),
+ NF('Pass game','<b>Stoke</b> · #2 stick','What is the Stoke #2 stick called now?',['Hitch Pull: push another yard, then the stick','Stick','Snag','Shorty'],'Hitch Pull is the new name for the Stoke #2 stick: push another yard, then the stick.',CT),
+ NF('Pass game','Trice Rt 350 <b>Stitches</b>','You are the Y. What route?',['Sit at 6','Hitch (locked)','Hitch','Width hitch'],'Trice Rt 350 Stitches: Y sit, H hitch (locked), Z hitch.',PG(16)),
+ NF('Pass game','<b>Flounder</b>','What is the Y’s route in Flounder?',['Sit, unless he’s tagged','Diagonal','Curl','Arrow'],'Flounder: the Y’s default is the sit route unless tagged.',PG(26)),
+ NF('Pass game','Dice Lt 68 <b>Flounder</b>','You are the Y. What route?',['Sit at 6','Diagonal','Curl','Check swing'],'Dice Lt 68 Flounder: Y sit, H diagonal, X curl, Z curl, T check swing.',PG(26)),
+ NF('Pass game','<b>Dolphin</b>','What is the Y’s route in Dolphin?',['Deep sit (8–10), unless he’s tagged','Sit at 6','Diagonal','Curl'],'Dolphin: the Y’s default is the deep sit unless tagged.',PG(30)),
+ NF('Pass game','<b>Bass</b>','What does the Y do on Bass?',['Sit inside the box: ghost TE, work in, first window','Curl at 12','Hitch','Stay in and block'],'Bass: the Y sits inside the box. Ghost TE, work in, first window.',CT),
+ NF('Pass game','Trips Rt 65 <b>Drive</b> Lt','You are the Y. What route?',['Basic','Shallow','Trace','Spout'],'Trips Rt 65 Drive Lt: Y basic, H shallow, Z trace, X spout.',PG(35)),
+ NF('Pass game','<b>Drive</b>','On Drive, who runs the spout?',['The 1st guy to the Drive side','Always the Y','Always #2','The back'],'Drive: the 1st guy to the Drive side runs the spout.',PG(35)),
+ NF('Pass game','Crowd Lt 56 <b>Crush</b> Lt','You are the Y. What route?',['Corner (12, front pylon)','Arrow','Middle read','Tempo quote'],'Crowd Lt 56 Crush Lt: Y corner, T arrow, H middle read.',PG(47)),
+ NF('Pass game','<b>Yacht</b>','Base Yacht. What does the Y run?',['Dig (10–12)','Middie','ND post','MOR'],'Yacht: Y dig, #3 middie, #2 ND post, #1 MOR, the back arrow.',PG(53)),
+ NF('Pass game','Crowd Lt Stiff 57 <b>Yacht</b>','You are the Y. What route?',['Check shorty','Dig','Middie','ND post'],'Crowd Lt Stiff 57 Yacht: Y check shorty, H middie, Z ND post, X MOR.',PG(53)),
+ NF('Pass game','<b>Buoy</b> Rt (#3 core)','#3 is attached. What does he run?',['D-return','Middie','Banana','Stick'],'Buoy: core = wing, attached or backfield alignment. #3 runs the D-return.',PG(55)),
+ NF('Pass game','Dip Rt Hash Weak H-Chopper Purple 10 Free <b>Viking</b>','You are the Y. What route?',['Wheel','Dover','Seam','Spout'],'Viking: Y wheel, Z dover, T seam, X spout.',PG(58)),
+ NF('Pass game','<b>Viper</b> (3x1)','Viper from a 3x1. You are #3. What route?',['Quote nod','Seam','Trace','Bender'],'Viper 3x1: #3 quote nod, #2 seam (+2 hash), #1 trace.',PG(60)),
+ NF('Adjuster','Pass game adjustments','What does SWITCH tell you?',['Post-snap switch release of #1 and #2 to the strength','#1 and #2 away from the strength','#2 and #3 to the 3-man side','#1 and #3 to the 3-man side'],'SWITCH: post-snap switch release of #1 and #2 to the strength.',PG(2)),
+ NF('Adjuster','Pass game adjustments','What does SWAP tell you?',['Post-snap switch release of #2 and #3 to the 3-man side','#1 and #2 to the strength','#1, #2 and #3 to the 3-man side','#1 and #3 to the 3-man side'],'SWAP: post-snap switch release of #2 and #3 to the 3-man side.',PG(2)),
+ NF('Adjuster','Pass game adjustments','What does SWERVE tell you?',['Post-snap switch release of #1, #2 and #3 to the 3-man side','#2 and #3 to the 3-man side','#1 and #2 away from the strength','#1 and #3 to the 3-man side'],'SWERVE: post-snap switch release of #1, #2 and #3 to the 3-man side.',PG(2)),
+ NF('Adjuster','Pass game adjustments','What does SWIVEL tell you?',['Post-snap switch release of #1 and #3 to the 3-man side','#2 and #3 to the 3-man side','#1 and #2 to the strength','#1, #2 and #3 to the 3-man side'],'SWIVEL: post-snap switch release of #1 and #3 to the 3-man side.',PG(2))
+);
+// ===== RMU TERMS (rules Coach has stated)
+const TM=(q,opts,why)=>NF('Terminology','RMU terms',q,opts,why,CT);
+PACKS.i1.reps.push(
+ TM('20 DOWN. What does the playside Y have?',['Gap down: the LOS player in his gap','The +1','The point','Arc for the safety'],'DOWN tells the playside Y he is gap down: take the LOS player in his gap.'),
+ TM('DOWN tag. Nothing in your C gap, 9 tech outside. What do you do?',['Make a “9” call and go to the +1','Block the 9','Pull for the −1','Sift'],'Nothing in the C gap with a 9 tech outside: make a “9” call and go to the +1.'),
+ TM('ECHO vs a 9 (no 5). What do the Y and H do?',['Y is big on the 9, H inserts to the −2','Y takes the −2, H takes the 9','Both double the 9','Normal zone'],'ECHO vs a 9 with no 5: the Y is big on the 9 and the H inserts to the −2.'),
+ TM('ECHO vs a 5 and a 9. What changes?',['Normal zone, the H takes the 9','The Y takes the 9, H inserts','Both TEs double the 5','The H arcs'],'ECHO vs a 5 and a 9: normal zone, and the H takes the 9.'),
+ TM('What is a BS A combo?',['Center and backside guard','Backside tackle and backside TE','Guard and tackle','Two TEs'],'BS A is the combo between the center and backside guard.'),
+ TM('What do 42/44 tell you?',['Mid zone to the TE','Mid zone away from the TE','Inside zone away from the TE','Power'],'42/44 = mid zone to the TE. 32/34 = mid zone away from the TE.'),
+ TM('What do 30s tell you?',['Zone going away from the TE','Zone to the TE','Power with one TE playside','Counter'],'30s = zone going away from the TE.'),
+ TM('What does 10/11 mean?',['Only one TE playside','Power away from the TE','Zone to the TE','Two TEs playside'],'10/11 doesn’t mean power away from the TE. It means there is only one TE playside.'),
+ TM('Which way does 31 go?',['Left: odd goes left','Right: odd goes right','Toward the TE','Away from the TE'],'Odd-ending numbers go left, even-ending numbers go right.'),
+ TM('What is WACKERS?',['Like CHECKERS, but the W says we insert for the −1 on the backside','A crack by the WR','A power read','A tackle pull'],'WACKERS is like CHECKERS, but the W says we insert for the −1 on the backside.'),
+ TM('Rapper family (Nelly, Tupac, Gucci, Snoop). What run is it?',['30/31 or Purple 30/31, based on the call','40/41','Power','Counter'],'The Rapper family means we’re running 30/31 or Purple 30/31 based on the call.'),
+ TM('FLAMES. What does the TE do?',['Arc for the most dangerous','Crack the backer','Seal the end','Pull for the +1'],'FLAMES = power read. We arc for the most dangerous.'),
+ TM('CAKE. What does the TE do?',['Arc for the first piece outside the crack','Crack the safety','Arc for the most dangerous','Block the end'],'CAKE = the WR cracks, and we arc for the first piece outside the crack.'),
+ TM('15 counter. What does the Y do?',['Pull for the +1','Seal hinge','Arc','Kick out the end'],'15: the Y pulls for the +1.'),
+ TM('RINGO / LUCKY rules?',['Man on the last D-lineman outside the tackle','Chip the end, then release','Combo to the −1','Sift'],'RINGO / LUCKY = man on the last defensive lineman outside the tackle.'),
+ TM('TATTY. What changes?',['The TE and tailback switch responsibilities','The TE releases','The tackle pulls','Nothing for the TE'],'TATTY = the TE and tailback switch responsibilities.'),
+ TM('CHIPPER (Y). What do you run?',['Chip the end, then an 8-yard curl','Chip, then the flat','Seam','Block the end'],'CHIPPER = chip the end, then an 8-yard curl. Let the tackle know if the first thing outside him is outside of you.'),
+ TM('THUNDER with 2 TEs playside. Who takes the point?',['The inside TE; the outside TE takes the +1','The outside TE','Both TEs double the point','The tackle'],'THUNDER with 2 TEs playside: the inside TE takes the point, the outside TE takes the +1.'),
+ TM('BOLT. What does the hipped-off TE do?',['Go to the playside C gap player','Align in the C gap','Arc to the safety','Sift backside'],'BOLT: the hipped-off TE goes to the playside C gap player.'),
+ TM('Y-SMACK. What does the Y do?',['Engage the end for a two count, shed, release to the flat','Chip and curl','Arc','Block the end all the way'],'Y-SMACK: engage the end for a two count, then shed and release to the flat.'),
+ TM('H-DELAY. What does the H do?',['Take a 3 count, then release','Release right away','Stay in to block','Motion across'],'DELAY: the tagged TE takes a 3 count before releasing.'),
+ TM('WAFFLE. What is the path?',['Stay behind the LOS selling Wham, influence the end, then up 3 and flat','Straight to the flat','Arc, then the seam','Block the end'],'WAFFLE: stay behind the LOS selling Wham, influence the end, then get upfield 3 yards and flat.'),
+ TM('On zone (30/31, 40/41), what leverage do you want?',['Get and keep inside leverage','Outside leverage','Head up','Whatever he gives you'],'Zone TE blocks: get and keep inside leverage.'),
+ TM('Protection 69. What does the back run?',['Swing right','Swing left','Arrow right','Choice'],'Protection numbers: the 2nd digit is the back’s route. 8/9 = swing, and odd goes right.'),
+ TM('MOR?',['Mandatory outside release','Middle of the read','Man on the right','Motion outside right'],'MOR = Mandatory Outside Release. PRG = Protected Release Go.')
+);
 // ===== FORMATIONS test
-const grp=q=>q.chain!=null?'full':q.cat==='Formation'?'formations':(q.type==='tap'||q.cat==='Point')?'points':(q.type==='live'||['Reaction','2nd level','Coverage','LB read'].includes(q.cat))?'movement':'plays';
+const grp=q=>q.chain!=null?'full':q.cat==='Formation'?'formations':['Terminology','Adjuster'].includes(q.cat)?'terms':(q.type==='tap'||q.cat==='Point')?'points':(q.type==='live'||['Reaction','2nd level','Coverage','LB read'].includes(q.cat))?'movement':'plays';
 const FMQ={dice:['Dice Lt',['Dice Lt','Dice Rt','Dip Lt','Dare Lt'],'Dice Lt: 2x2 with the Y and Z to the left, Y on the ball.'],
  dare:['Dare Rt',['Dare Rt','Dare Lt','Dice Rt','Trips Rt'],'Dare Rt: 2x2 with the Y and Z to the right, H on the wing to the left.'],
  trips:['Trips Rt',['Trips Rt','Trips Lt','Dare Rt','Dip Rt'],'Trips Rt: 3x1 with the Y, H and Z to the right.'],
