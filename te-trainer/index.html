@@ -120,7 +120,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
     <h3>Reading the field</h3>
     <ul class="legend">
       <li><i class="sw me"></i>You. The Y, or the H when the rep says so.</li>
-      <li><i class="sw pt"></i>The point.</li>
+      <li><i class="sw pt"></i>The point: orange when he's to the right, yellow when he's to the left.</li>
       <li><i class="sw df"></i>Defense.</li>
       <li><i class="sw sh"></i>Red half on a blocker: the side the D-lineman shades.</li>
       <li><i class="sw hu"></i>Red line through a blocker: head up.</li>
@@ -133,7 +133,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
     <section class="board" aria-label="Defensive front">
       <div class="fig" id="fig"></div>
       <div class="tag" id="tag">Run</div>
-      <div class="key"><span><i style="background:var(--pt)"></i>Point</span><span><i style="background:var(--me);box-shadow:0 0 0 2px #fff"></i><b id="meKey" style="font-weight:600">Y</b></span></div>
+      <div class="key"><span><i style="background:var(--pt)"></i><i style="background:var(--alt);margin-left:-2px"></i>Point</span><span><i style="background:var(--me);box-shadow:0 0 0 2px #fff"></i><b id="meKey" style="font-weight:600">Y</b></span></div>
     </section>
     <section class="panel">
       <div class="call" id="call"></div>
@@ -582,6 +582,20 @@ PACKS.i1.reps.push(
  TM('Protection 69. What does the back run?',['Swing right','Swing left','Arrow right','Choice'],'Protection numbers: the 2nd digit is the back’s route. 8/9 = swing, and odd goes right.'),
  TM('MOR?',['Mandatory outside release','Middle of the read','Man on the right','Motion outside right'],'MOR = Mandatory Outside Release. PRG = Protected Release Go.')
 );
+// ===== POINT CALLS (Coach's terms)
+const PCQ=(q,opts,why)=>NF('Point','Point calls',q,opts,why,CT);
+const PCO=['Look to the right, past the first backer to the right','Look to the left, past the first backer to the left','Look to the right and outside','Look to the left and outside'];
+PACKS.i1.reps.push(
+ PCQ('The point is to the right. What color is he?',['Orange','Yellow','Red','White'],'The point is orange when he’s to the right and yellow when he’s to the left.'),
+ PCQ('The point is to the left. What color is he?',['Yellow','Orange','Red','White'],'The point is yellow when he’s to the left and orange when he’s to the right.'),
+ PCQ('What does ORANGE SPACE tell you?',['The point is to the right but nobody is there: expect a safety to roll down where the orange backer would be','The point is the first backer to the left','Block the space player outside','The point is the nose'],'ORANGE SPACE: the point is to the right but nobody is there, so a safety is expected to roll down where the orange backer would be.'),
+ PCQ('What does YELLOW SPACE tell you?',['The point is to the left but nobody is there: expect a safety to roll down where the yellow backer would be','The point is the first backer to the right','Block the space player outside','The point is the nose'],'YELLOW SPACE: the point is to the left but nobody is there, so a safety is expected to roll down where the yellow backer would be.'),
+ PCQ('What does BASE tell you?',['Odd look: the four OL account for the nose, the frontside end or tackle, and the two inside backers','Even look: the OL take the four down','The point is the Mike','Slide to the right'],'BASE: it’s an odd look. The four offensive linemen account for the nose, the frontside end or tackle, and the two inside backers.'),
+ PCQ('What does RIGHTY tell you?',PCO,'RIGHTY: look to the right, past the first backer to the right.'),
+ PCQ('What does LEFTY tell you?',[PCO[1],PCO[0],PCO[3],PCO[2]],'LEFTY: look to the left, past the first backer to the left.'),
+ PCQ('What does RIGHTY OUTSIDE tell you?',[PCO[2],PCO[0],PCO[3],PCO[1]],'RIGHTY OUTSIDE: look to the right and outside.'),
+ PCQ('What does LEFTY OUTSIDE tell you?',[PCO[3],PCO[1],PCO[2],PCO[0]],'LEFTY OUTSIDE: look to the left and outside.')
+);
 // ===== FORMATIONS test
 const grp=q=>q.chain!=null?'full':q.cat==='Formation'?'formations':['Terminology','Adjuster'].includes(q.cat)?'terms':(q.type==='tap'||q.cat==='Point')?'points':(q.type==='live'||['Reaction','2nd level','Coverage','LB read'].includes(q.cat))?'movement':'plays';
 const FMQ={dice:['Dice Lt',['Dice Lt','Dice Rt','Dip Lt','Dare Lt'],'Dice Lt: 2x2 with the Y and Z to the left, Y on the ball.'],
@@ -639,6 +653,20 @@ const reps=()=>PACKS[pk].reps, cur=()=>reps()[S.deck[S.i]??0];
 $('pack').innerHTML=Object.entries(PACKS).map(([k,p])=>`<option value="${k}">${p.name} · ${p.reps.filter(q=>q.chain==null).length} reps</option>`).join('');
 
 const fig=$('fig');
+// little football player, drawn around (0,0): helmet, jersey with the label, legs, shadow
+function man(r,jer,hel,ink,label,fs,o={}){
+  const jw=r*.84,jt=-r*.4,jb=r*.6,hr=r*.44,hy=-r*.8;
+  const J=`M${-jw} ${jt+r*.14}Q${-jw} ${jt} ${-jw+r*.26} ${jt}L${jw-r*.26} ${jt}Q${jw} ${jt} ${jw} ${jt+r*.14}L${jw*.78} ${jb}L${-jw*.78} ${jb}Z`;
+  let s=`<ellipse cy="${r*1.04}" rx="${r*.78}" ry="${r*.2}" fill="rgba(0,0,0,.3)"/>`;
+  s+=`<rect x="${-r*.44}" y="${jb-2}" width="${r*.33}" height="${r*.46}" rx="${r*.12}" fill="${hel}"/><rect x="${r*.11}" y="${jb-2}" width="${r*.33}" height="${r*.46}" rx="${r*.12}" fill="${hel}"/>`;
+  s+=`<path d="${J}" fill="${jer}" stroke="#0a1530" stroke-width="1.2"/>`;
+  if(o.shade==='L'||o.shade==='R')s+=`<path d="${J}" fill="var(--def)" clip-path="url(#half${o.shade})"/>`;
+  if(o.shade==='H')s+=`<rect x="${-r*.15}" y="${jt}" width="${r*.3}" height="${jb-jt}" fill="var(--def)"/>`;
+  s+=`<circle cy="${hy}" r="${hr}" fill="${hel}" stroke="#0a1530" stroke-width="1.2"/><path d="M${-hr*.62} ${hy+hr*.3}Q0 ${hy+hr*.9} ${hr*.62} ${hy+hr*.3}" fill="none" stroke="#dfe3ec" stroke-width="1.5"/>`;
+  if(label)s+=`<text y="${((jt+jb)/2+fs*.36).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${ink}"${o.shade?' paint-order="stroke" stroke="#fff" stroke-width="3"':''}>${label}</text>`;
+  if(o.ring)s=`<ellipse cy="${r*.1}" rx="${r*1.3}" ry="${r*1.45}" fill="none" stroke="#fff" stroke-width="2.5"/>`+s;
+  return s;
+}
 function draw(){
   const lk=cur(),W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
   // Two true-scale views: box reps zoom to the tackle box, pass and coverage reps show the full field.
@@ -646,7 +674,7 @@ function draw(){
   const xm=full?19:10.5,y0=-7,y1=full?15.5:8.5,k1=(W-8)/(2*xm),cx=W/2;
   const X=x=>cx+x*k1,inView=(x,y)=>Math.abs(x)<=xm+.3&&y<=y1-.6;
   const sy=(H-8)/(y1-y0),Y=y=>H-4-(y-y0)*sy;
-  const r=Math.max(full?8:10,Math.min(full?11:16,k1*.48,sy*.62)),fs=r>11?13:11;
+  const r=Math.max(full?9:11,Math.min(full?12:17,k1*.5,sy*.66)),fs=r>11?13:11,lfs=l=>Math.max(9,Math.round(r*(l.length>1?.72:.9)));
   const tap=lk.type==='tap',hide=tap&&S.phase!=='fb',defs=FR[lk.front]||[];
   const lv=lk.type==='live'?LV_T:null,live=lv!=null;
   let g=`<rect width="${W}" height="${H}" fill="var(--turf)"/>`;
@@ -666,26 +694,21 @@ function draw(){
     if(lk.me)te=l===lk.me?1:0;
     if(live)[x,y]=lpos(oSpec(lk,l,key),x,y,lv);
     if(!inView(x,y))return;
-    const px=X(x),py=Y(y),sq=l==='C',sd=key&&shade[key];
-    let body=sq?`<rect x="${-r}" y="${-r}" width="${2*r}" height="${2*r}" rx="3" fill="${te?'var(--me)':'var(--chalk)'}"/>`:`<circle r="${r}" fill="${te?'var(--me)':'var(--chalk)'}"/>`;
-    if(sd==='L'||sd==='R'){const s=sd==='L'?-1:1;body+=sq?`<rect x="${s<0?-r:0}" y="${-r}" width="${r}" height="${2*r}" fill="var(--def)"/>`:`<path d="M0 ${-r} A${r} ${r} 0 0 ${s>0?1:0} 0 ${r} Z" fill="var(--def)"/>`}
-    if(sd==='H')body+=`<rect x="-2.5" y="${-r}" width="5" height="${2*r}" fill="var(--def)"/>`;
-    body+=sq?`<rect x="${-r}" y="${-r}" width="${2*r}" height="${2*r}" rx="3" fill="none" stroke="#14234b" stroke-width="1.5"/>`:`<circle r="${r}" fill="none" stroke="#14234b" stroke-width="1.5"/>`;
-    if(te)body=`<circle r="${r+5}" fill="none" stroke="#fff" stroke-width="2.5"/>`+body;
-    const txt=l&&!sq?`<text y="${fs*.36}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${te?'#fff':'#14234b'}" paint-order="stroke" stroke="${sd?'#fff':'none'}" stroke-width="3">${l}</text>`:'';
-    g+=`<g transform="translate(${px},${py})">${body}${txt}</g>`;
+    const px=X(x),py=Y(y),sd=key&&shade[key];
+    g+=`<g transform="translate(${px},${py})">${man(r,te?'var(--me)':'var(--chalk)',te?'#ffffff':'#14234b',te?'#fff':'#14234b',key&&key!=='Y'?'':l,lfs(l),{shade:sd,ring:te})}</g>`;
   });
   defs.forEach(([l,x,y,f,blz],i)=>{
     if(live)[x,y]=lpos(dSpec(lk,l,defs[i]),x,y,lv);
     if(!inView(x,y))return;
-    const ff=hide&&f==='p'?'':f,dlm=!!defs[i][5];
+    const ff0=hide&&f==='p'?'':f,ff=ff0==='p'&&x<0?'y':ff0,dlm=!!defs[i][5];
     const fill=ff==='p'?'var(--pt)':ff==='y'?'var(--alt)':ff==='z'?'#e5a9a2':'var(--def)',ink=ff?'#14234b':'#fff';
     const rr=r;
     if((tap||live)&&lk.ti!=null&&S.phase==='fb'&&(i===lk.ti||i===S.tapPick))g+=`<circle cx="${X(x)}" cy="${Y(y)}" r="${rr+6}" fill="none" stroke="${i===lk.ti?'var(--ok)':'var(--bad)'}" stroke-width="4"/>`;
     if(blz&&!(lv>0))g+=`<path d="M${X(x)} ${Y(y)+rr} L${X(x-1.6)} ${Y(1.9)}" stroke="var(--def)" stroke-width="3" marker-end="url(#bh)"/>`;
-    g+=`<g transform="translate(${X(x)},${Y(y)})"><circle r="${rr}" fill="${fill}" stroke="#fff" stroke-width="1.5"/><text y="${fs*.36}" text-anchor="middle" font-size="${l.length>1?fs-1:fs}" font-weight="800" fill="${ink}">${l}</text>${S.phase==='live'&&(tap||(live&&S.sub==='freeze'&&lk.ti!=null))?`<circle class="hit" data-i="${i}" r="${rr*1.5}" fill="transparent" style="cursor:pointer"/>`:''}</g>`;
+    const hel=ff==='p'?'#a3530c':ff==='y'?'#8f7f12':ff==='z'?'#b77a73':'#7d0b1c';
+    g+=`<g transform="translate(${X(x)},${Y(y)})">${man(rr,fill,hel,ink,l,lfs(l))}${S.phase==='live'&&(tap||(live&&S.sub==='freeze'&&lk.ti!=null))?`<circle class="hit" data-i="${i}" r="${rr*1.5}" fill="transparent" style="cursor:pointer"/>`:''}</g>`;
   });
-  fig.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${lk.fn} front vs ${lk.hideForm?'the offense':FM[lk.form].n}"><defs><marker id="bh" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--def)"/></marker></defs>${g}</svg>`;
+  fig.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${lk.fn} front vs ${lk.hideForm?'the offense':FM[lk.form].n}"><defs><clipPath id="halfL"><rect x="${-r*3}" y="${-r*3}" width="${r*3}" height="${r*6}"/></clipPath><clipPath id="halfR"><rect x="0" y="${-r*3}" width="${r*3}" height="${r*6}"/></clipPath><marker id="bh" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--def)"/></marker></defs>${g}</svg>`;
 }
 const ro=new ResizeObserver(draw);ro.observe(fig);
 
