@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>RMU TE Read Trainer</title>
-<meta name="claude:search" content="A phone-first drill for tight ends. In live plays the player snaps the ball, the defense moves, the play freezes and he picks who to block or how to run his route; other reps show a front on the field and ask for the assignment, combo call, point or route rule. Questions come from install packs, are randomized, score speed and accuracy, and replay missed reps. Like a quarterback read trainer or flashcard quiz for a football install.">
+<title>Blue Collar</title>
+<meta name="claude:search" content="Blue Collar: a phone-first drill for RMU tight ends. In live plays the player snaps the ball, the defense moves, the play freezes and he picks who to block or how to run his route; other reps show a front on the field and ask for the assignment, combo call, point or route rule. Questions come from install packs, are randomized, score speed and accuracy, and replay missed reps. Like a quarterback read trainer or flashcard quiz for a football install.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -94,7 +94,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
 
 <div class="wrap">
   <header class="top">
-    <div class="brand"><span class="badge">RMU</span><h1>TE Read Trainer<small id="packName">Spring Install 1</small></h1></div>
+    <div class="brand"><span class="badge">RMU</span><h1>Blue Collar<small id="packName">Spring Install 1</small></h1></div>
     <div class="stats">
       <div class="stat"><b id="sRep">1/10</b><span>Rep</span></div>
       <div class="stat"><b id="sScore">0</b><span>Score</span></div>
@@ -103,13 +103,13 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
   </header>
 
   <section class="intro" id="intro" hidden>
-    <div class="hero"><div><h2>Tight End Read Trainer</h2><p>Spring Install 1. See the look, know your job, make the read.</p></div></div>
+    <div class="hero"><div><h2>Blue Collar</h2><p>RMU tight ends, Spring Install 1. See the look, know your job, make the read.</p></div></div>
     <h3>Set up a drill</h3>
     <ol>
       <li><b>Pick a test.</b> <b>Full rep</b> runs one play start to finish: name the formation, give your assignment, find the point, then make the live read. Or work one skill: <b>Formations</b>, <b>Plays and assignments</b>, <b>Points and ID</b>, or <b>Movement</b>.</li>
       <li><b>Pick how many reps:</b> 10, 20 or All.</li>
       <li><b>Set the clock.</b> Only tap-the-field reps are timed (8 seconds to start). Pick No clock while you're learning. Questions are never timed.</li>
-      <li>Hit <b>Start drill</b>.</li>
+      <li>Hit <b>Clock in</b>.</li>
     </ol>
     <h3>Three kinds of reps</h3>
     <ul>
@@ -145,7 +145,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
       <div class="keylist" id="keyList" hidden></div>
       <div class="setup" id="setup">
         <label for="pack">Pack<select id="pack"></select></label>
-        <label for="mode">Test<select id="mode"><option value="full" selected>Full rep: formation, play, point, live read</option><option value="formations">Formations</option><option value="plays">Plays and assignments</option><option value="points">Points and ID</option><option value="movement">Movement: live reads and reactions</option><option value="mix">Mix of everything</option></select></label>
+        <label for="mode">Test<select id="mode"><option value="full" selected>Full rep: all four steps</option><option value="formations">Formations</option><option value="plays">Plays and assignments</option><option value="points">Points and ID</option><option value="movement">Movement: live reads and reactions</option><option value="mix">Mix of everything</option></select></label>
         <div class="row2">
           <label for="secs">Tap-rep clock<select id="secs"><option value="10">10 sec</option><option value="8" selected>8 sec</option><option value="5">5 sec</option><option value="3">3 sec</option><option value="0">No clock</option></select></label>
           <label for="reps">Reps<select id="reps"><option value="10" selected>10</option><option value="20">20</option><option value="999">All</option></select></label>
@@ -157,7 +157,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
     </section>
   </main>
 </div>
-<div class="bar"><button class="go" id="go">Start drill</button><button class="ghost" id="quit" hidden>End</button></div>
+<div class="bar"><button class="go" id="go">Clock in</button><button class="ghost" id="quit" hidden>End</button></div>
 
 <script>
 {
@@ -501,6 +501,27 @@ PACKS.i1.reps.push(
  Q('Combo call','dice','og30','Over G',BSCC,'Look at the front. Can you call BS C?',['No: nothing is on the line in your C gap','Yes: the B gap is open','No: the B gap is filled','Yes: the end is outside you'],'The B gap is open, but the end is out in the D gap. Nobody on the line in your C gap, no BS C.',BSCR)
 );
 {const ti=FR.u30.findIndex(d=>d[0]==='W');PACKS.i1.reps.push({type:'tap',cat:'Tap: BS C combo',form:'dice',front:'u30',fn:'Under',call:'Under Dice Lt <b>30</b> · BS C call',q:'You made the BS C call. Tap who the combo works up to.',opts:[],ti,why:'The BS C combo works up to the −1. The point is the M, so the −1 is the W.',src:BSCR});}
+// ===== MORE OF INSTALL 1: route rules by receiver number (Cloke p.16, Blimp p.17, Gotti p.18, Smash p.20, Cheeks p.21) and protections (60s p.11, 50s p.13)
+const NF=(cat,call,q,opts,why,src)=>Object.assign(Q(cat,'trips','2hi','2-high',call,q,opts,why,src),{noField:true});
+PACKS.i1.reps.push(
+ NF('Pass game','<b>Cloke</b> (2x2)','Cloke from a 2x2. You are #2. What route?',['Quote read (4 steps)','PRG','Sit at 6','Search'],'Cloke 2x2: #2 runs the quote read at 4 steps, #1 runs the PRG.','p. 16'),
+ NF('Pass game','<b>Cloke</b> (3x1)','Cloke from a 3x1. You are #3. What route?',['Sit at 6','Quote read','PRG','Escort block'],'Cloke 3x1: #3 sit at 6, #2 quote read, #1 PRG.','p. 16'),
+ NF('Pass game','<b>Blimp</b> (3x1)','Blimp from a 3x1. You are #3. What do you do?',['Escort block','Sit (ITB, 6)','Space (hash, 8)','Swing'],'Blimp 3x1: #3 escort block, #2 sit, #1 space, the back swings.','p. 17'),
+ NF('Pass game','Trips Rt Divide 359 <b>Blimp</b> Hawk','You are the Y. What do you do?',['Escort block','Sit','Space','Swing'],'Trips Rt Divide 359 Blimp Hawk: Y escort block, H sit, Z space, T swing, X hawk.','p. 17'),
+ NF('Pass game','<b>Blimp</b> (3x1)','Blimp. Who runs the sit?',['#2','#3','#1','The back'],'Blimp 3x1: #2 runs the sit (ITB, 6). #3 is the escort block.','p. 17'),
+ NF('Pass game','<b>Gotti</b> (2x2)','Gotti from a 2x2. You are #2. What route?',['Short basic','Choice','Trace','Quote read'],'Gotti 2x2: #2 short basic, #1 choice.','p. 18'),
+ NF('Pass game','<b>Gotti</b> (3x1)','Gotti from a 3x1. You are #3. What route?',['Short basic','Choice','Trace','Sit'],'Gotti 3x1: #3 short basic, #2 choice, #1 trace.','p. 18'),
+ NF('Pass game','<b>Gotti</b> · short basic','Short basic. Where do you finish after the break?',['Clear the 2nd level at 8–10 and look for the ball','Sit at 5 no matter what','Bend to the corner','Block the backer'],'Short basic: decision at 5, then clear the second level at 8–10 and look for the ball.','p. 18'),
+ NF('Pass game','<b>Smash</b> (2x2)','Smash, strong side of a 2x2. You are #2. What route?',['Middle read','Width hitch','Fade','Shorty'],'Smash 2x2: on that side, #2 runs the middle read and #1 the hitch shorty.','p. 20'),
+ NF('Pass game','<b>Smash</b> · middle read','Middle read at 12. Middle of the field closed. What do you do?',['Break it flat','Keep it vertical','Sit it down','Bend to the corner'],'Middle read at 12: vs MOFC break it flat.','p. 20'),
+ NF('Pass game','<b>Smash</b> · middle read','Middle read at 12. Middle of the field open. What do you do?',['Keep it vertical','Break it flat','Sit it down','Bend to the corner'],'Middle read at 12: vs MOFO keep it going vertical.','p. 20'),
+ NF('Pass game','Duo Rt Buff 61 <b>Dbl Smash</b>','Buff switches #1 and #2. What does the Y run?',['Width hitch (5 steps)','Middle read','Fade','Check sit'],'Duo Rt Buff 61 Dbl Smash: the Y is the width hitch, Z the middle read, T the check sit.','p. 20'),
+ NF('Pass game','<b>Cheeks</b>','Cheeks off 30 run action. Is it Even or Odd?',['Even','Odd'],'Even = the run ends in an even number or a right term. 30 ends in 0, so Even.','p. 21'),
+ NF('Pass game','<b>Cheeks</b>','Cheeks off 31 run action. Is it Even or Odd?',['Odd','Even'],'Odd = the run ends in an odd number or a left term. 31 ends in 1, so Odd.','p. 21'),
+ NF('Protection','<b>60s</b> protection','How many protect in 60s?',['6 man: the OL plus the RB','5 man: the OL only','7 man: OL, RB and Y','Everyone but the X and Z'],'60s: 6 man protection. The OL have the 4 down plus the point, the RB has everyone else.','p. 11'),
+ NF('Protection','<b>50s</b> protection','How many protect in 50s?',['5 man: the OL','6 man: the OL plus the RB','7 man: OL, RB and Y','4 man: the OL minus the center'],'50s: 5 man protection. The OL have the 4 down plus the point, and the backside has the 2 inside-most rushers.','p. 13'),
+ NF('Protection','<b>60s / 50s</b> · 4 down','4 down front. Where does the point start?',['1st playside LB','The Mike, always','The most dangerous rusher','The safety'],'4 down: the starting point is the 1st playside LB. Move it to the most dangerous with directional codes.','p. 11')
+);
 // ===== FORMATIONS test
 const grp=q=>q.chain!=null?'full':q.cat==='Formation'?'formations':(q.type==='tap'||q.cat==='Point')?'points':(q.type==='live'||['Reaction','2nd level','Coverage','LB read'].includes(q.cat))?'movement':'plays';
 const FMQ={dice:['Dice Lt',['Dice Lt','Dice Rt','Dip Lt','Dare Lt'],'Dice Lt: 2x2 with the Y and Z to the left, Y on the ball.'],
@@ -614,7 +635,7 @@ function stats(){
   $('packName').textContent=PACKS[pk].name;
 }
 function show(live){
-  const lk=cur();
+  const lk=cur();document.querySelector('.board').hidden=!!lk.noField;
   $('tag').textContent=lk.cat;$('meKey').textContent=lk.me||'Y';$('call').innerHTML=lk.hideForm?lk.call:`${lk.call}<br><span style="color:var(--mute)">${FM[lk.form].n} · vs ${lk.fn}</span>`;$('q').textContent=lk.type==='live'?lk.pre:lk.q;
   const isTap=lk.type==='tap',isLive=lk.type==='live';
   const order=shuffle(lk.opts.map((_,i)=>i));
@@ -623,6 +644,7 @@ function show(live){
   $('fb').hidden=true;$('sum').hidden=true;$('opts').hidden=isTap||isLive;$('q').hidden=false;
   $('clock').hidden=!dur;$('bar').style.transform='scaleX(1)';$('clock').classList.remove('low');
   $('setup').hidden=live;$('quit').hidden=!live&&S.phase!=='fb';
+  if(!live){$('opts').hidden=true;$('q').hidden=true;$('clock').hidden=true}
   draw();stats();
 }
 function start(ids){
@@ -671,7 +693,7 @@ function done(){
   if(S.missed.length){ml.innerHTML='<div class="note">Missed this drill:</div><ul></ul>';
     const ul=ml.querySelector('ul');S.missed.forEach(id=>{const li=document.createElement('li');li.textContent=`${reps()[id].cat}: ${reps()[id].q}`;ul.appendChild(li)})}
   else ml.innerHTML='<div class="note">Clean drill. Shorten the clock to push it.</div>';
-  const m=miss[pk]||[];$('go').textContent=m.length?`Rep my misses (${m.length})`:'Run it again';
+  const m=miss[pk]||[];$('go').textContent=m.length?`Rep my misses (${m.length})`:'Clock in again';
   window.scrollTo({top:0});
 }
 fig.addEventListener('click',e=>{const t=e.target.closest('.hit');if(!t||S.phase!=='live')return;const i=+t.dataset.i;S.tapPick=i;answer(i===cur().ti?0:1)});
@@ -683,7 +705,7 @@ $('go').onclick=()=>{
   else{const m=miss[pk]||[];m.length?start(shuffle([...m])):start()}
 };
 $('quit').onclick=()=>{if(S.phase==='live'||S.phase==='fb')done()};
-$('pack').onchange=e=>{pk=e.target.value;S={phase:'idle',deck:[0],i:0,score:0,streak:0,hits:0,times:[],missed:[]};show(false);$('go').textContent='Start drill'};
+$('pack').onchange=e=>{pk=e.target.value;S={phase:'idle',deck:[0],i:0,score:0,streak:0,hits:0,times:[],missed:[]};show(false);$('go').textContent='Clock in'};
 $('keyBtn').onclick=()=>{
   const kl=$('keyList');
   if(!kl.hidden){kl.hidden=true;$('keyBtn').textContent='See every question and answer';return}
