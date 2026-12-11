@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>TE Read Trainer</title>
+<title>RMU TE Read Trainer</title>
 <meta name="claude:search" content="A phone-first drill for tight ends. In live plays the player snaps the ball, the defense moves, the play freezes and he picks who to block or how to run his route; other reps show a front on the field and ask for the assignment, combo call, point or route rule. Questions come from install packs, are randomized, score speed and accuracy, and replay missed reps. Like a quarterback read trainer or flashcard quiz for a football install.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,43 +13,43 @@ body{margin:0}
 
 /* VOICE everyday/game: a phone drill a player runs between classes
    IDEA the install sheet's front diagrams, played against the clock like a QB read trainer
-   PICTURE the field with the front drawn in RMU notation, point LB in orange, the Y in lime
-   COLOUR deep turf green housing, chalk white, defense red, point orange, TE lime
+   PICTURE the field with the front drawn in RMU notation, point LB in orange, you in RMU blue
+   COLOUR RMU navy housing, RMU red accents, chalk white offense, defense red, point orange, you in RMU blue
    TYPE Saira Condensed for scoreboard + Inter
    LAYOUT phone first: stats strip, field, call, clock, four full-width answers, sticky Next bar; wide screens put answers beside the field */
-:root{color-scheme:dark;--bg:#0c2014;--turf:#1d6236;--turf2:#1a5a31;--chalk:#f4f6f0;--ink:#f4f6f0;--mute:#a9c3b0;--line:rgba(244,246,240,.18);--def:#c9362c;--pt:#f08a24;--alt:#e9d43a;--te:#d9f53a;--ok:#2fbf5b;--bad:#e2483d;--card:#14301f}
+:root{color-scheme:dark;--bg:#0a1530;--me:#14234b;--acc:#e51937;--acct:#ff6176;--gray:#b2b1ae;--turf:#1d6236;--turf2:#1a5a31;--chalk:#f4f6f0;--ink:#f4f6f0;--mute:#aeb7cc;--line:rgba(244,246,240,.18);--def:#e51937;--pt:#f08a24;--alt:#e9d43a;--te:#d9f53a;--ok:#2fbf5b;--bad:#e2483d;--card:#14234b}
 *{box-sizing:border-box;min-width:0}
 html,body{min-height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 .wrap{max-width:1100px;margin:0 auto;padding:10px max(14px,env(safe-area-inset-right,0px)) calc(96px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
-h1{font:800 26px/1 "Saira Condensed",sans-serif;margin:0;letter-spacing:-.01em}
+h1{font:800 clamp(20px,5.6vw,26px)/1 "Saira Condensed",sans-serif;margin:0;letter-spacing:-.01em;white-space:nowrap}
 h1 small{display:block;font:600 13px/1.3 Inter,sans-serif;color:var(--mute);margin-top:2px}
 .stats{display:flex;gap:6px}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:3px 8px;text-align:center;min-width:50px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:3px 6px;text-align:center;min-width:44px}
 .stat b{display:block;font:800 20px/1.05 "Saira Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .stat span{font-size:11px;color:var(--mute)}
 .game{display:grid;gap:12px}
 @media(min-width:820px){.game{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}.board .fig{height:min(62vh,520px)}}
-.board{position:relative;border-radius:12px;overflow:hidden;border:2px solid #0a1a10}
+.board{position:relative;border-radius:12px;overflow:hidden;border:2px solid #050b1a}
 .fig{position:relative;height:clamp(240px,38svh,340px)}
 [hidden]{display:none!important}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.tag{position:absolute;left:8px;bottom:8px;background:rgba(12,32,20,.88);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
-.key{position:absolute;right:8px;bottom:8px;display:flex;gap:8px;background:rgba(12,32,20,.88);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
+.tag{position:absolute;left:8px;bottom:8px;background:rgba(10,21,48,.9);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.key{position:absolute;right:8px;bottom:8px;display:flex;gap:8px;background:rgba(10,21,48,.9);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
 .key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .panel{display:flex;flex-direction:column;gap:10px}
-.call{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--te);border-radius:10px;padding:8px 12px;font-size:15px}
-.call b{color:var(--te)}
+.call{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:8px 12px;font-size:15px}
+.call b{color:var(--acct)}
 h2{font:700 18px/1.3 Inter,sans-serif;margin:0}
 .clock{height:8px;border-radius:999px;background:var(--card);overflow:hidden}
-.clock i{display:block;height:100%;width:100%;background:var(--te);transform-origin:left}
+.clock i{display:block;height:100%;width:100%;background:#fff;transform-origin:left}
 .clock.low i{background:var(--bad)}
 .opts{display:grid;gap:8px}
-.opt{display:flex;gap:10px;align-items:center;text-align:left;font:600 15px/1.3 Inter,sans-serif;color:#10231a;background:var(--chalk);border:2px solid transparent;border-radius:10px;padding:10px 12px;min-height:52px;cursor:pointer;touch-action:manipulation}
-.opt kbd{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:#10231a;color:var(--chalk);font:700 13px Inter,sans-serif}
+.opt{display:flex;gap:10px;align-items:center;text-align:left;font:600 15px/1.3 Inter,sans-serif;color:#14234b;background:var(--chalk);border:2px solid transparent;border-radius:10px;padding:10px 12px;min-height:52px;cursor:pointer;touch-action:manipulation}
+.opt kbd{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:#14234b;color:var(--chalk);font:700 13px Inter,sans-serif}
 .opt:active:not(:disabled){transform:scale(.99)}
-.opt:focus-visible{outline:3px solid var(--te);outline-offset:2px}
+.opt:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .opt:disabled{cursor:default;opacity:.5}
 .opt.ok{background:var(--ok);color:#fff;opacity:1}.opt.bad{background:var(--bad);color:#fff;opacity:1}
 .opt.ok kbd,.opt.bad kbd{background:rgba(0,0,0,.25)}
@@ -62,15 +62,29 @@ h2{font:700 18px/1.3 Inter,sans-serif;margin:0}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px}
 .keylist{display:grid;gap:14px}
-.keylist h3{font:800 22px/1 "Saira Condensed",sans-serif;margin:8px 0 0;color:var(--te)}
+.keylist h3{font:800 22px/1 "Saira Condensed",sans-serif;margin:8px 0 0;color:var(--acct)}
 .ki{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px}
 .ki .qq{font-weight:700}.ki .cl{color:var(--mute);font-size:13px}.ki .an{color:var(--ok);font-weight:700;margin-top:4px}.ki .wy{font-size:14px;margin-top:2px}.ki .sr{color:var(--mute);font-size:12px;margin-top:4px}
+.brand{display:flex;align-items:center;gap:10px}
+.badge{flex:none;display:inline-grid;place-items:center;background:var(--acc);color:#fff;font:800 17px/1 "Saira Condensed",sans-serif;letter-spacing:.03em;padding:6px 7px 5px;border-radius:6px}
+.badge.big{font-size:34px;padding:12px 12px 10px;border-radius:10px}
+.intro{display:grid;gap:14px;max-width:680px;margin:0 auto 24px}
+.hero{display:flex;gap:14px;align-items:center;background:var(--card);border-top:4px solid var(--acc);border-radius:14px;padding:16px}
+.intro h2{font:800 clamp(28px,7vw,38px)/1.02 "Saira Condensed",sans-serif;margin:0}
+.intro p{margin:4px 0 0}
+.intro h3{font:800 21px/1 "Saira Condensed",sans-serif;margin:8px 0 0;color:var(--acct)}
+.intro ol,.intro ul{margin:0;padding-left:20px;display:grid;gap:8px}
+.intro ul.legend{list-style:none;padding-left:0}
+.sw{display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:-4px;margin-right:10px}
+.sw.me{background:var(--me);box-shadow:0 0 0 2px #fff}.sw.pt{background:var(--pt)}.sw.df{background:var(--def)}
+.sw.sh{background:linear-gradient(90deg,var(--chalk) 50%,var(--def) 50%)}.sw.hu{background:linear-gradient(90deg,var(--chalk) 42%,var(--def) 42% 58%,var(--chalk) 58%)}
+.go.wide{width:100%;max-width:none;flex:none}
 .sum h2{font:800 32px/1 "Saira Condensed",sans-serif;margin:0 0 8px}
 .sum .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
 .sum ul{margin:6px 0 0;padding-left:18px;color:var(--mute);font-size:14px}
 .note{font-size:13px;color:var(--mute)}
-.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(12,32,20,.96);border-top:1px solid var(--line);padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));display:flex;gap:8px;justify-content:center;z-index:5}
-.go{flex:1;max-width:520px;font:800 22px/1 "Saira Condensed",sans-serif;letter-spacing:.02em;background:var(--te);color:#10231a;border:0;border-radius:12px;padding:14px;min-height:54px;cursor:pointer;touch-action:manipulation}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(10,21,48,.97);border-top:1px solid var(--line);padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));display:flex;gap:8px;justify-content:center;z-index:5}
+.go{flex:1;max-width:520px;font:800 22px/1 "Saira Condensed",sans-serif;letter-spacing:.02em;background:var(--acc);color:#fff;border:0;border-radius:12px;padding:14px;min-height:54px;cursor:pointer;touch-action:manipulation}
 .ghost{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:0 16px;font:600 15px Inter,sans-serif;min-height:54px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.opt:active{transform:none}}
 </style>
@@ -80,7 +94,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
 
 <div class="wrap">
   <header class="top">
-    <h1>TE Read Trainer<small id="packName">Spring Install 1</small></h1>
+    <div class="brand"><span class="badge">RMU</span><h1>TE Read Trainer<small id="packName">Spring Install 1</small></h1></div>
     <div class="stats">
       <div class="stat"><b id="sRep">1/10</b><span>Rep</span></div>
       <div class="stat"><b id="sScore">0</b><span>Score</span></div>
@@ -88,11 +102,38 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
     </div>
   </header>
 
+  <section class="intro" id="intro" hidden>
+    <div class="hero"><div><h2>Tight End Read Trainer</h2><p>Spring Install 1. See the look, know your job, make the read.</p></div></div>
+    <h3>Set up a drill</h3>
+    <ol>
+      <li><b>Pick a test.</b> <b>Full rep</b> runs one play start to finish: name the formation, give your assignment, find the point, then make the live read. Or work one skill: <b>Formations</b>, <b>Plays and assignments</b>, <b>Points and ID</b>, or <b>Movement</b>.</li>
+      <li><b>Pick how many reps:</b> 10, 20 or All.</li>
+      <li><b>Set the clock.</b> Only tap-the-field reps are timed (8 seconds to start). Pick No clock while you're learning. Questions are never timed.</li>
+      <li>Hit <b>Start drill</b>.</li>
+    </ol>
+    <h3>Three kinds of reps</h3>
+    <ul>
+      <li><b>Question:</b> read the call, then tap the right answer.</li>
+      <li><b>Tap the field:</b> find the defender it asks for (the point, the +1, your man) and tap him.</li>
+      <li><b>Live play:</b> tap <b>Snap</b> and watch the defense move. The play stops for your decision: tap who's yours or pick how you attack him.</li>
+    </ul>
+    <h3>Reading the field</h3>
+    <ul class="legend">
+      <li><i class="sw me"></i>You. The Y, or the H when the rep says so.</li>
+      <li><i class="sw pt"></i>The point.</li>
+      <li><i class="sw df"></i>Defense.</li>
+      <li><i class="sw sh"></i>Red half on a blocker: the side the D-lineman shades.</li>
+      <li><i class="sw hu"></i>Red line through a blocker: head up.</li>
+    </ul>
+    <h3>After every rep</h3>
+    <p>Green is right, red is wrong. You'll see the right answer, why, and where it comes from in the install. Faster answers and streaks score more. Your misses are saved on this phone, so <b>Rep my misses</b> brings them back. <b>See every question and answer</b> shows the whole answer key.</p>
+    <button class="go wide" id="introGo" type="button">Set up my drill</button>
+  </section>
   <main class="game">
     <section class="board" aria-label="Defensive front">
       <div class="fig" id="fig"></div>
       <div class="tag" id="tag">Run</div>
-      <div class="key"><span><i style="background:var(--pt)"></i>Point</span><span><i style="background:var(--te)"></i><b id="meKey" style="font-weight:600">Y</b></span></div>
+      <div class="key"><span><i style="background:var(--pt)"></i>Point</span><span><i style="background:var(--me);box-shadow:0 0 0 2px #fff"></i><b id="meKey" style="font-weight:600">Y</b></span></div>
     </section>
     <section class="panel">
       <div class="call" id="call"></div>
@@ -110,6 +151,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
           <label for="reps">Reps<select id="reps"><option value="10" selected>10</option><option value="20">20</option><option value="999">All</option></select></label>
         </div>
         <button class="ghost" id="keyBtn" type="button">See every question and answer</button>
+        <button class="ghost" id="howBtn" type="button">How it works</button>
         <div class="note">Full rep runs one play start to finish: name the formation, give your assignment, find the point, then make the live read. Quiz reps are untimed. Tap reps put the clock on the read: find the defender on the field and tap him. Answers come from the Spring 2026 Install 1 sheets (30/31, 40/41, Vet, Cheeks) and Coach’s reaction rules. The source shows after each rep.</div>
       </div>
     </section>
@@ -448,6 +490,17 @@ PACKS.i1.reps.push(
  BSQ('og30','Over G','Why hold presence on the D gap player?',['So he doesn’t become a C gap player','To set the edge for a bounce','To free up the tackle','So the QB can pull it'],'Hold presence so he doesn’t become a C gap player, and stay aware for whatever does.'),
  BSQ('o40','Over','Backside H on 40. The C gap end crosses to the B gap. What do you do?',['Let him go to the tackle, find the next C gap player','Chase him down the line','Stay on him','Release to the safety'],'Same backside rule for the H: let him go to the tackle and look for the next C gap player.','H')
 );
+const BSCC='Under Dice Lt <b>30</b> · backside Y',BSCR='Coach’s rule';
+PACKS.i1.reps.push(
+ Q('Combo call','dice','u30','Under',BSCC,'What is a BS C call?',['The Y and backside tackle combo the C gap up to the −1','The Y blocks the C gap alone','The tackle and guard combo the B gap','The Y sifts to the D gap'],'BS C: you and the backside tackle combo the C gap up to the −1.',BSCR),
+ Q('Combo call','dice','u30','Under',BSCC,'Who makes the BS C call on 30?',['The tight end, with the backside tackle','The center','The backside guard','The QB'],'The tight end makes the BS C call with the backside tackle.',BSCR),
+ Q('Combo call','dice','u30','Under',BSCC,'When can you call BS C?',['Open B gap and a defender on the line in your C gap','A defender in the D gap','Any time on 30','A backer stacked over the tackle'],'Call BS C when the B gap is open and there’s a defender on the line in your C gap.',BSCR),
+ Q('Combo call','dice','u30','Under',BSCC,'On a BS C combo, who do you work up to?',['The −1','The point','The +1','The safety'],'The BS C combo works the C gap up to the −1.',BSCR),
+ Q('Combo call','dice','u30','Under',BSCC,'Look at the front. Can you call BS C?',['Yes: the B gap is open and the end is on the line in your C gap','No: the B gap is filled','No: nothing is in your C gap','No: BS C is only on 40'],'The B gap is open and a defender is on the line in your C gap, so BS C is on.',BSCR),
+ Q('Combo call','dice','o30','Over',BSCC,'Look at the front. Can you call BS C?',['No: the B gap is filled','Yes: the end is in your C gap','No: nothing is in your C gap','Yes: always on Over'],'The end is in your C gap, but the 3-technique fills the B gap. No open B gap, no BS C.',BSCR),
+ Q('Combo call','dice','og30','Over G',BSCC,'Look at the front. Can you call BS C?',['No: nothing is on the line in your C gap','Yes: the B gap is open','No: the B gap is filled','Yes: the end is outside you'],'The B gap is open, but the end is out in the D gap. Nobody on the line in your C gap, no BS C.',BSCR)
+);
+{const ti=FR.u30.findIndex(d=>d[0]==='W');PACKS.i1.reps.push({type:'tap',cat:'Tap: BS C combo',form:'dice',front:'u30',fn:'Under',call:'Under Dice Lt <b>30</b> · BS C call',q:'You made the BS C call. Tap who the combo works up to.',opts:[],ti,why:'The BS C combo works up to the −1. The point is the M, so the −1 is the W.',src:BSCR});}
 // ===== FORMATIONS test
 const grp=q=>q.chain!=null?'full':q.cat==='Formation'?'formations':(q.type==='tap'||q.cat==='Point')?'points':(q.type==='live'||['Reaction','2nd level','Coverage','LB read'].includes(q.cat))?'movement':'plays';
 const FMQ={dice:['Dice Lt',['Dice Lt','Dice Rt','Dip Lt','Dare Lt'],'Dice Lt: 2x2 with the Y and Z to the left, Y on the ball.'],
@@ -526,26 +579,26 @@ function draw(){
   if(lv>0){
     const trail=(sp,x,y,col,w,op)=>{if(!sp)return;const pts=[];for(let k=0;k<=24;k++){const[a,b]=lpos(sp,x,y,lv*k/24);pts.push(`${X(a).toFixed(1)},${Y(b).toFixed(1)}`)}g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="6 5" opacity="${op}"/>`};
     defs.forEach(d=>{if(lk.d&&lk.d[d[0]])trail(lk.d[d[0]],d[1],d[2],'var(--def)',2,.55)});
-    const me=lk.me||'Y',ye=FM[lk.form].p.find(q=>q[0]===me);if(ye)trail(oSpec(lk,me,ye[4]),ye[1],ye[2],'var(--te)',3,.9);
+    const me=lk.me||'Y',ye=FM[lk.form].p.find(q=>q[0]===me);if(ye)trail(oSpec(lk,me,ye[4]),ye[1],ye[2],'#a9c0ff',3,.95);
   }
   FM[lk.form].p.forEach(([l,x,y,te,key])=>{
     if(lk.me)te=l===lk.me?1:0;
     if(live)[x,y]=lpos(oSpec(lk,l,key),x,y,lv);
     if(!inView(x,y))return;
     const px=X(x),py=Y(y),sq=l==='C',sd=key&&shade[key];
-    let body=sq?`<rect x="${-r}" y="${-r}" width="${2*r}" height="${2*r}" rx="3" fill="${te?'var(--te)':'var(--chalk)'}"/>`:`<circle r="${r}" fill="${te?'var(--te)':'var(--chalk)'}"/>`;
+    let body=sq?`<rect x="${-r}" y="${-r}" width="${2*r}" height="${2*r}" rx="3" fill="${te?'var(--me)':'var(--chalk)'}"/>`:`<circle r="${r}" fill="${te?'var(--me)':'var(--chalk)'}"/>`;
     if(sd==='L'||sd==='R'){const s=sd==='L'?-1:1;body+=sq?`<rect x="${s<0?-r:0}" y="${-r}" width="${r}" height="${2*r}" fill="var(--def)"/>`:`<path d="M0 ${-r} A${r} ${r} 0 0 ${s>0?1:0} 0 ${r} Z" fill="var(--def)"/>`}
     if(sd==='H')body+=`<rect x="-2.5" y="${-r}" width="5" height="${2*r}" fill="var(--def)"/>`;
-    body+=sq?`<rect x="${-r}" y="${-r}" width="${2*r}" height="${2*r}" rx="3" fill="none" stroke="#10231a" stroke-width="1.5"/>`:`<circle r="${r}" fill="none" stroke="#10231a" stroke-width="1.5"/>`;
-    if(te)body=`<circle r="${r+5}" fill="none" stroke="var(--te)" stroke-width="2" opacity=".7"/>`+body;
-    const txt=l&&!sq?`<text y="${fs*.36}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#10231a" paint-order="stroke" stroke="${sd?'#fff':'none'}" stroke-width="3">${l}</text>`:'';
+    body+=sq?`<rect x="${-r}" y="${-r}" width="${2*r}" height="${2*r}" rx="3" fill="none" stroke="#14234b" stroke-width="1.5"/>`:`<circle r="${r}" fill="none" stroke="#14234b" stroke-width="1.5"/>`;
+    if(te)body=`<circle r="${r+5}" fill="none" stroke="#fff" stroke-width="2.5"/>`+body;
+    const txt=l&&!sq?`<text y="${fs*.36}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${te?'#fff':'#14234b'}" paint-order="stroke" stroke="${sd?'#fff':'none'}" stroke-width="3">${l}</text>`:'';
     g+=`<g transform="translate(${px},${py})">${body}${txt}</g>`;
   });
   defs.forEach(([l,x,y,f,blz],i)=>{
     if(live)[x,y]=lpos(dSpec(lk,l,defs[i]),x,y,lv);
     if(!inView(x,y))return;
     const ff=hide&&f==='p'?'':f,dlm=!!defs[i][5];
-    const fill=ff==='p'?'var(--pt)':ff==='y'?'var(--alt)':ff==='z'?'#e5a9a2':'var(--def)',ink=ff?'#10231a':'#fff';
+    const fill=ff==='p'?'var(--pt)':ff==='y'?'var(--alt)':ff==='z'?'#e5a9a2':'var(--def)',ink=ff?'#14234b':'#fff';
     const rr=r;
     if((tap||live)&&lk.ti!=null&&S.phase==='fb'&&(i===lk.ti||i===S.tapPick))g+=`<circle cx="${X(x)}" cy="${Y(y)}" r="${rr+6}" fill="none" stroke="${i===lk.ti?'var(--ok)':'var(--bad)'}" stroke-width="4"/>`;
     if(blz&&!(lv>0))g+=`<path d="M${X(x)} ${Y(y)+rr} L${X(x-1.6)} ${Y(1.9)}" stroke="var(--def)" stroke-width="3" marker-end="url(#bh)"/>`;
@@ -652,6 +705,10 @@ document.addEventListener('keydown',e=>{
   else if(S.phase==='fb'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();next()}
 });
 show(false);
+const intro=v=>{$('intro').hidden=!v;document.querySelector('main.game').hidden=v;document.querySelector('.bar').hidden=v;document.querySelector('.stats').hidden=v;window.scrollTo({top:0})};
+intro(!ls.get('teRT.seen',false));
+$('introGo').onclick=()=>{ls.set('teRT.seen',true);intro(false)};
+$('howBtn').onclick=()=>intro(true);
 }
 </script>
 
