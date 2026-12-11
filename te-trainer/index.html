@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TE Read Trainer</title>
-<meta name="claude:search" content="A phone-first timed drill for tight ends. Each rep shows a defensive front drawn on a field with the play call; the player picks the right assignment, combo call, point or route rule from four answers before the clock runs out. Questions come from install packs, are randomized, score speed and accuracy, and replay missed reps. Like a quarterback read trainer or flashcard quiz for a football install.">
+<meta name="claude:search" content="A phone-first drill for tight ends. In live plays the player snaps the ball, the defense moves, the play freezes and he picks who to block or how to run his route; other reps show a front on the field and ask for the assignment, combo call, point or route rule. Questions come from install packs, are randomized, score speed and accuracy, and replay missed reps. Like a quarterback read trainer or flashcard quiz for a football install.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -104,13 +104,13 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
       <div class="keylist" id="keyList" hidden></div>
       <div class="setup" id="setup">
         <label for="pack">Pack<select id="pack"></select></label>
-        <label for="mode">Rep type<select id="mode"><option value="mix" selected>Mix: quiz + tap the field</option><option value="tap">Tap the field (timed)</option><option value="quiz">Quiz only (untimed)</option></select></label>
+        <label for="mode">Rep type<select id="mode"><option value="live" selected>Live plays: snap it, the play stops, you decide</option><option value="mix">Mix of everything</option><option value="tap">Tap the field (timed)</option><option value="quiz">Quiz only (untimed)</option></select></label>
         <div class="row2">
           <label for="secs">Tap-rep clock<select id="secs"><option value="10">10 sec</option><option value="8" selected>8 sec</option><option value="5">5 sec</option><option value="3">3 sec</option><option value="0">No clock</option></select></label>
           <label for="reps">Reps<select id="reps"><option value="10" selected>10</option><option value="20">20</option><option value="999">All</option></select></label>
         </div>
         <button class="ghost" id="keyBtn" type="button">See every question and answer</button>
-        <div class="note">Quiz reps are untimed. Tap reps put the clock on the read: find the defender on the field and tap him. Answers come from the Spring 2026 Install 1 sheets (30/31, 40/41, Vet, Cheeks) and Coach’s reaction rules. The source shows after each rep.</div>
+        <div class="note">Live plays: tap Snap, watch the pieces move, and the play stops for your decision. Quiz reps are untimed. Tap reps put the clock on the read: find the defender on the field and tap him. Answers come from the Spring 2026 Install 1 sheets (30/31, 40/41, Vet, Cheeks) and Coach’s reaction rules. The source shows after each rep.</div>
       </div>
     </section>
   </main>
@@ -302,6 +302,116 @@ const PACKS={i1:{name:'Spring Install 1',reps:[
     why:`The point is the ${fr[pi][0]}. Count backers from the point, plus toward the play, minus away: the ${nm} is the ${e[0][0]}.`,src:'Coach\u2019s rule'})})});
  PACKS.i1.reps.push({type:'tap',cat:'Tap: your man',form:'dare',front:'o40',fn:'Over',call:'Under Dare Rt <b>40</b> \u00b7 GONE call',q:'You are clean and make the GONE call. Tap who you go to.',opts:[],ti:FR.o40.findIndex(d=>d[0]==='S'),why:'Install note on the Over card: CAN \u201cGONE\u201d IF CLEAN TO S.',src:'p. 7'});}
 
+// ===== LIVE PLAYS: the look holds, you snap it, pieces move, the play freezes, you decide.
+// Paths are offsets in yards from each player's start: [phase 1 waypoints (snap to freeze)], [phase 2 waypoints (after you answer)].
+let LV_T=0;
+const RM=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}})();
+const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+function lpos(sp,x,y,t){
+  if(!sp||!t)return[x,y];const w1=sp[0]||[],w2=sp[1]||[];
+  const pts=[[x,y],...w1.map(p=>[x+p[0],y+p[1]]),...w2.map(p=>[x+p[0],y+p[1]])];
+  let base=0,n=w1.length,u=t;
+  if(t>1){base=w1.length;n=w2.length;u=t-1}
+  if(!n)return pts[base];
+  const e=ease(u)*n,i=Math.min(n-1,Math.floor(e)),a=pts[base+i],b=pts[base+i+1],f=e-i;
+  return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
+}
+function oSpec(lk,l,key){
+  if(lk.o&&lk.o[l])return lk.o[l];
+  const run=lk.kind==='run';
+  if(key&&key!=='Y')return[[[0,run?.5:-.6]]];
+  if(l==='Q')return run?[[[.4,-1.2]]]:[[[0,-4.5]]];
+  if(l==='T')return run?[[[1.5,2.5]],[[2.5,4.5]]]:[[[-1.5,1]]];
+  if(['X','Z','H'].includes(l))return run?[[[0,1.5]]]:[[[0,6]],[[0,12]]];
+  return null;
+}
+function dSpec(lk,l,d){if(lk.d&&lk.d[l])return lk.d[l];if(d[5])return[[[0,lk.kind==='run'?-.7:-1.4]]];return null}
+function animate(a,b,ms,done){
+  cancelAnimationFrame(raf);const st=performance.now();if(RM)ms=1;
+  const f=()=>{const p=Math.min(1,(performance.now()-st)/ms);LV_T=a+(b-a)*p;draw();if(p<1)raf=requestAnimationFrame(f);else if(done)done()};
+  raf=requestAnimationFrame(f);
+}
+function snap(){
+  const lk=cur();S.sub='run';$('go').textContent='Watch the play';
+  animate(0,1,lk.kind==='run'?1300:1800,()=>{
+    if(S.phase!=='live')return;
+    S.sub='freeze';LV_T=1;draw();$('q').textContent=lk.q;
+    if(lk.opts.length)$('opts').hidden=false;
+    $('go').textContent=lk.opts.length?'Pick an answer':'Tap a defender';t0=performance.now();
+    document.querySelector('.board').scrollIntoView({block:'start',behavior:RM?'auto':'smooth'});
+  });
+}
+const LIVE=[
+ // ---- Run: who's yours (40, Y playside)
+ {kind:'run',cat:'Live: who’s yours',form:'dare',front:'ug40',fn:'Under G',call:'Under Dare Rt <b>40</b> · TOE call',
+  pre:'TOE call on the Y. Tap Snap. The play stops after the first steps.',q:'The end crossed your face. Tap who’s yours.',tgt:'S',
+  why:'The end crossed your face, so he goes to the tackle. You own the D gap and the +1 filled it, so the +1 is yours.',
+  d:{EE:[[[-1.4,-.5]],[[-1.4,-.9]]],S:[[[-1.6,-2.2]],[[-1.4,-2.6]]],M:[[[.8,-1]]],W:[[[1,-.6]]],F:[[[1,-.4]]]},
+  o:{Y:[[[.6,.6]],[[1.1,2.6]]]}},
+ {kind:'run',cat:'Live: who’s yours',form:'dare',front:'ug40',fn:'Under G',call:'Under Dare Rt <b>40</b> · TOE call',
+  pre:'TOE call on the Y. Tap Snap. The play stops after the first steps.',q:'The end stayed square and widened. Tap who’s yours.',tgt:'EE',
+  why:'The end widened into your D gap. Whatever is in the D gap is yours, so you take the end.',
+  d:{EE:[[[1.8,-.3]],[[2,-.7]]],S:[[[1.4,-.8]],[[2.4,-1.4]]],M:[[[1.2,-1]]],W:[[[1,-.6]]],F:[[[1,-.4]]]},
+  o:{Y:[[[.4,.5]],[[.9,1.4]]]}},
+ {kind:'run',cat:'Live: who’s yours',form:'dare',front:'og40',fn:'Over G',call:'Under Dare Rt <b>40</b> · GONE call',
+  pre:'GONE call on the Y. Tap Snap. The play stops after the first steps.',q:'The end crossed your face. Tap who you go to.',tgt:'S',src:'p. 8 · Coach’s rule',
+  why:'On GONE the end’s movement doesn’t matter. You’re gone to the next piece, the S.',
+  d:{EE:[[[-1.4,-.5]],[[-1.4,-.9]]],S:[[[-.8,-1.6]],[[-1,-2.4]]],M:[[[.6,-.8]]],W:[[[1,-.6]]],F:[[[1,-.4]]]},
+  o:{Y:[[[.8,.9]],[[1.4,3]]]}},
+ // ---- Run: the second level
+ {kind:'run',cat:'Live: the +1',form:'dare',front:'o40',fn:'Over',call:'Under Dare Rt <b>40</b> · climbing to the +1',
+  pre:'TOE call. The end will cross your face and you climb to the +1. Tap Snap and watch how he plays you.',q:'He’s playing you inside-out. Aiming point and finish?',
+  opts:['Inside number, drive him out','Outside number, wall him inside','Wash him past the play','Cut him'],
+  why:'Vs an inside-out backer, take his inside number and drive him out. You’re protecting A gap to A gap.',
+  d:{EE:[[[-1.4,-.5]]],S:[[[-1.7,-1.6]],[[.6,-1.8]]],M:[[[.6,-.9]]],W:[[[1,-.6]]],F:[[[1,-.4]]]},
+  o:{Y:[[[.9,2.3]],[[1.9,3.7]]]}},
+ {kind:'run',cat:'Live: the +1',form:'dare',front:'o40',fn:'Over',call:'Under Dare Rt <b>40</b> · climbing to the +1',
+  pre:'TOE call. The end will cross your face and you climb to the +1. Tap Snap and watch how he plays you.',q:'He’s coming outside-in, fast toward the D gap. Aiming point?',
+  opts:['Still his inside number','Switch to his outside number','Wash him past the play','Let him go, find the safety'],
+  why:'Even when he comes outside-in, you still want his inside number.',
+  d:{EE:[[[-1.4,-.5]]],S:[[[.4,-2.2]],[[-.2,-2.6]]],M:[[[.6,-.9]]],W:[[[1,-.6]]],F:[[[1,-.4]]]},
+  o:{Y:[[[.9,2.3]],[[1.4,2.9]]]}},
+ {kind:'run',cat:'Live: the +1',form:'dare',front:'o40',fn:'Over',call:'Under Dare Rt <b>40</b> · climbing to the +1',
+  pre:'TOE call. The end will cross your face and you climb to the +1. Tap Snap and watch how he plays you.',q:'He beat you over the top. You can’t get his inside number. Your answer?',
+  opts:['Wash him past the play','Turn and wall him inside','Chase him back to the ball','Cut him'],
+  why:'If you lose his inside number, wash him: run him past the play.',
+  d:{EE:[[[-1.4,-.5]]],S:[[[.3,-2.4],[-.1,-4.4]],[[1.8,-6.4]]],M:[[[.6,-.9]]],W:[[[1,-.6]]],F:[[[1,-.4]]]},
+  o:{Y:[[[.7,2.1]],[[2.8,0]]],T:[[[1,2.5]],[[1.5,5]]]}},
+ // ---- Pass: Vet bender vs the safeties (Trips Rt, Y is #3)
+ {kind:'pass',cat:'Live: the bender',form:'trips',front:'2hi',fn:'2-high pre-snap',call:'Trips Rt 60 <b>Vet</b> · Y bender',
+  pre:'You’re the bender. Tap Snap and watch the safeties. The play stops at the top of your stem.',q:'Middle of the field closed after the snap. What does the bender do?',
+  opts:['Keep it up the seam','Snap it flat','Keep it skinnier','Sit it down'],
+  why:'Middle of the field closed: keep it up the seam. Nothing changes in the route.',
+  d:{$:[[[.5,-4]]],F:[[[8.6,1.3]]],S:[[[-1.5,2]]],M:[[[-.5,2]]],W:[[[-1,2]]],B:[[[0,1]]],C:[[[0,1]]]},
+  o:{Y:[[[.3,7.2]],[[.8,14.6]]],H:[[[0,8]],[[.4,13.5]]],Z:[[[0,7]],[[-2,9]]]}},
+ {kind:'pass',cat:'Live: the bender',form:'trips',front:'q4',fn:'2-high pre-snap',call:'Trips Rt 60 <b>Vet</b> · Y bender',
+  pre:'You’re the bender. Tap Snap and watch the safeties. The play stops at the top of your stem.',q:'Middle open, and the safety is coming downhill to buy you and play you man. What does the bender do?',
+  opts:['Snap it flat','Keep it skinnier','Keep it up the seam','Sit it down'],
+  why:'Middle open with a quarters safety matching you man: snap it flat.',
+  d:{$:[[[-.8,-1.1]],[[-4,-1]]],F:[[[.5,.5]]],S:[[[-1.5,2]]],M:[[[-.2,2.5]]],W:[[[-1,2]]]},
+  o:{Y:[[[.4,6.4]],[[-5.5,7.4]]],H:[[[0,8]],[[.4,13.5]]],Z:[[[0,7]],[[-2,9]]]}},
+ {kind:'pass',cat:'Live: the bender',form:'trips',front:'2deep',fn:'2-high pre-snap',call:'Trips Rt 60 <b>Vet</b> · Y bender',
+  pre:'You’re the bender. Tap Snap and watch the safeties. The play stops at the top of your stem.',q:'Middle open. True Cover 2 safety giving you cushion. What does the bender do?',
+  opts:['Keep it skinnier','Snap it flat','Keep it up the seam','Sit it down'],
+  why:'Middle open with a true Cover 2 safety giving you cushion: keep it skinnier.',
+  d:{$:[[[.3,1.2]]],F:[[[-.3,1.2]]],B:[[[1,-1]]],C:[[[-1,-1]]],M:[[[-.3,2.5]]],S:[[[-1.5,2]]],W:[[[-1.5,1.5]]]},
+  o:{Y:[[[.4,6.4]],[[-2.6,14.2]]],H:[[[0,8]],[[.4,13.5]]],Z:[[[0,7]],[[-2,9]]]}},
+ // ---- Pass: attacking the backer on the Vet seam (Dip Lt, Thumbs Rt, Y on the seam)
+ {kind:'pass',cat:'Live: beat the backer',form:'dip',front:'lbi',fn:'Backer inside',call:'Dip Lt 60 <b>Vet</b> · Thumbs Rt · Y seam',
+  pre:'You’re on the seam. The backer is inside of you. Tap Snap.',q:'He’s working in to get hands on you. Which way do you win?',
+  opts:['Win outside, get to +2 on the hash','Release inside, under him','Sit in front of him','Stop and block him'],
+  why:'On Vet you win outside: get outside of him and get to +2 on the hash. Look for the ball once you clear him.',
+  d:{W:[[[-.8,-1.3]],[[-2.4,1.5],[-2.8,6]]],M:[[[0,2]]]},
+  o:{Y:[[[0,1.4]],[[-1.7,5.8],[-1.7,14.4]]]}},
+ {kind:'pass',cat:'Live: beat the backer',form:'dip',front:'lbo',fn:'Backer outside',call:'Dip Lt 60 <b>Vet</b> · Thumbs Rt · Y seam',
+  pre:'You’re on the seam. The backer is outside of you with his eyes on you. Tap Snap and press to your landmark.',q:'You pressed to your landmark and he’s still outside of you. Now what?',
+  opts:['Slip inside onto your landmark and work up','Keep fighting outside past the numbers','Sit it down in front of him','Stop and block him'],
+  why:'He’s still outside of you at your landmark, so slip inside onto it and work up. Look for the ball once you clear him.',
+  d:{W:[[[-.4,1.5],[-1.4,3.2]],[[-1.6,6]]],M:[[[0,2]]]},
+  o:{Y:[[[-.7,3],[-1.6,6.8]],[[-1.7,14.5]]]}}
+];
+LIVE.forEach(s=>{s.type='live';s.opts=s.opts||[];s.src=s.src||'Coach’s rule';s.view=s.kind==='run'?'box':'full';if(s.tgt)s.ti=FR[s.front].findIndex(d=>d[0]===s.tgt);PACKS.i1.reps.push(s)});
+
 const $=id=>document.getElementById(id);
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -315,19 +425,27 @@ function draw(){
   const lk=cur(),W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
   // Two true-scale views: box reps zoom to the tackle box, pass and coverage reps show the full field.
   const full=lk.view?lk.view==='full':['Pass game','Coverage'].includes(lk.cat);
-  const xm=full?19:10.5,y0=-7,y1=full?13.5:8.5,k1=(W-8)/(2*xm),cx=W/2;
+  const xm=full?19:10.5,y0=-7,y1=full?15.5:8.5,k1=(W-8)/(2*xm),cx=W/2;
   const X=x=>cx+x*k1,inView=(x,y)=>Math.abs(x)<=xm+.3&&y<=y1-.6;
   const sy=(H-8)/(y1-y0),Y=y=>H-4-(y-y0)*sy;
   const r=Math.max(full?8:10,Math.min(full?11:16,k1*.48,sy*.62)),fs=r>11?13:11;
   const tap=lk.type==='tap',hide=tap&&S.phase!=='fb',defs=FR[lk.front]||[];
+  const lv=lk.type==='live'?LV_T:null,live=lv!=null;
   let g=`<rect width="${W}" height="${H}" fill="var(--turf)"/>`;
   for(let y=-5;y<=10;y+=5)g+=`<rect x="0" y="${Y(y+2.5)}" width="${W}" height="${2.5*sy}" fill="var(--turf2)"/>`;
   for(let y=-6;y<=Math.floor(y1);y++)for(const hx of[-6.7,6.7])g+=`<line x1="${X(hx)-(full?5:8)}" x2="${X(hx)+(full?5:8)}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--chalk)" stroke-opacity=".35" stroke-width="2"/>`;
   for(let y=-5;y<=10;y+=5)g+=`<line x1="0" x2="${W}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--chalk)" stroke-opacity=".25" stroke-width="1.5"/>`;
   g+=`<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#7fc4ff" stroke-width="2.5" stroke-dasharray="9 6"/>`;
   // shading on the offense: which half of each blocker a lineman is on
-  const shade={};defs.forEach(d=>{if(d[5])shade[d[5]]=d[6]});
+  const shade={};if(!(lv>0))defs.forEach(d=>{if(d[5])shade[d[5]]=d[6]});
+  // trails: the Y's path in lime, defenders' paths in faint red
+  if(lv>0){
+    const trail=(sp,x,y,col,w,op)=>{if(!sp)return;const pts=[];for(let k=0;k<=24;k++){const[a,b]=lpos(sp,x,y,lv*k/24);pts.push(`${X(a).toFixed(1)},${Y(b).toFixed(1)}`)}g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="6 5" opacity="${op}"/>`};
+    defs.forEach(d=>{if(lk.d&&lk.d[d[0]])trail(lk.d[d[0]],d[1],d[2],'var(--def)',2,.55)});
+    const ye=FM[lk.form].p.find(q=>q[3]);if(ye)trail(oSpec(lk,'Y','Y'),ye[1],ye[2],'var(--te)',3,.9);
+  }
   FM[lk.form].p.forEach(([l,x,y,te,key])=>{
+    if(live)[x,y]=lpos(oSpec(lk,l,key),x,y,lv);
     if(!inView(x,y))return;
     const px=X(x),py=Y(y),sq=l==='C',sd=key&&shade[key];
     let body=sq?`<rect x="${-r}" y="${-r}" width="${2*r}" height="${2*r}" rx="3" fill="${te?'var(--te)':'var(--chalk)'}"/>`:`<circle r="${r}" fill="${te?'var(--te)':'var(--chalk)'}"/>`;
@@ -339,13 +457,14 @@ function draw(){
     g+=`<g transform="translate(${px},${py})">${body}${txt}</g>`;
   });
   defs.forEach(([l,x,y,f,blz],i)=>{
+    if(live)[x,y]=lpos(dSpec(lk,l,defs[i]),x,y,lv);
     if(!inView(x,y))return;
     const ff=hide&&f==='p'?'':f,dlm=!!defs[i][5];
     const fill=ff==='p'?'var(--pt)':ff==='y'?'var(--alt)':ff==='z'?'#e5a9a2':'var(--def)',ink=ff?'#10231a':'#fff';
     const rr=r;
-    if(tap&&S.phase==='fb'&&(i===lk.ti||i===S.tapPick))g+=`<circle cx="${X(x)}" cy="${Y(y)}" r="${rr+6}" fill="none" stroke="${i===lk.ti?'var(--ok)':'var(--bad)'}" stroke-width="4"/>`;
-    if(blz)g+=`<path d="M${X(x)} ${Y(y)+rr} L${X(x-1.6)} ${Y(1.9)}" stroke="var(--def)" stroke-width="3" marker-end="url(#bh)"/>`;
-    g+=`<g transform="translate(${X(x)},${Y(y)})"><circle r="${rr}" fill="${fill}" stroke="#fff" stroke-width="1.5"/><text y="${fs*.36}" text-anchor="middle" font-size="${l.length>1?fs-1:fs}" font-weight="800" fill="${ink}">${l}</text>${tap&&S.phase==='live'?`<circle class="hit" data-i="${i}" r="${rr*1.5}" fill="transparent" style="cursor:pointer"/>`:''}</g>`;
+    if((tap||live)&&lk.ti!=null&&S.phase==='fb'&&(i===lk.ti||i===S.tapPick))g+=`<circle cx="${X(x)}" cy="${Y(y)}" r="${rr+6}" fill="none" stroke="${i===lk.ti?'var(--ok)':'var(--bad)'}" stroke-width="4"/>`;
+    if(blz&&!(lv>0))g+=`<path d="M${X(x)} ${Y(y)+rr} L${X(x-1.6)} ${Y(1.9)}" stroke="var(--def)" stroke-width="3" marker-end="url(#bh)"/>`;
+    g+=`<g transform="translate(${X(x)},${Y(y)})"><circle r="${rr}" fill="${fill}" stroke="#fff" stroke-width="1.5"/><text y="${fs*.36}" text-anchor="middle" font-size="${l.length>1?fs-1:fs}" font-weight="800" fill="${ink}">${l}</text>${S.phase==='live'&&(tap||(live&&S.sub==='freeze'&&lk.ti!=null))?`<circle class="hit" data-i="${i}" r="${rr*1.5}" fill="transparent" style="cursor:pointer"/>`:''}</g>`;
   });
   fig.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${lk.fn} front vs ${FM[lk.form].n}"><defs><marker id="bh" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--def)"/></marker></defs>${g}</svg>`;
 }
@@ -358,23 +477,23 @@ function stats(){
 }
 function show(live){
   const lk=cur();
-  $('tag').textContent=lk.cat;$('call').innerHTML=`${lk.call}<br><span style="color:var(--mute)">${FM[lk.form].n} · vs ${lk.fn}</span>`;$('q').textContent=lk.q;
-  const isTap=lk.type==='tap';
+  $('tag').textContent=lk.cat;$('call').innerHTML=`${lk.call}<br><span style="color:var(--mute)">${FM[lk.form].n} · vs ${lk.fn}</span>`;$('q').textContent=lk.type==='live'?lk.pre:lk.q;
+  const isTap=lk.type==='tap',isLive=lk.type==='live';
   const order=shuffle(lk.opts.map((_,i)=>i));
   $('opts').innerHTML=order.map((k,n)=>`<button class="opt" data-k="${k}" ${live?'':'disabled'}><kbd>${n+1}</kbd><span></span></button>`).join('');
   [...$('opts').children].forEach((b,n)=>b.querySelector('span').textContent=lk.opts[order[n]]);
-  $('fb').hidden=true;$('sum').hidden=true;$('opts').hidden=isTap;$('q').hidden=false;
+  $('fb').hidden=true;$('sum').hidden=true;$('opts').hidden=isTap||isLive;$('q').hidden=false;
   $('clock').hidden=!dur;$('bar').style.transform='scaleX(1)';$('clock').classList.remove('low');
   $('setup').hidden=live;$('quit').hidden=!live&&S.phase!=='fb';
   draw();stats();
 }
 function start(ids){
   const n=+$('reps').value,md=$('mode').value;
-  const pool=reps().map((_,i)=>i).filter(i=>md==='mix'||(md==='tap')===(reps()[i].type==='tap'));
+  const pool=reps().map((_,i)=>i).filter(i=>md==='mix'||md===(reps()[i].type||'quiz'));
   S={phase:'live',deck:ids||shuffle(pool).slice(0,n),i:0,score:0,streak:0,hits:0,times:[],missed:[]};
   rep();
 }
-function rep(){S.tapPick=null;const tp=cur().type==='tap';dur=tp?+$('secs').value*1000:0;S.phase='live';show(true);$('quit').hidden=false;$('go').textContent=dur?'Skip':tp?'Tap a defender':'Pick an answer';t0=performance.now();cancelAnimationFrame(raf);if(dur)tick()}
+function rep(){S.tapPick=null;LV_T=0;S.sub='pre';const tp=cur().type==='tap',lvr=cur().type==='live';dur=tp?+$('secs').value*1000:0;S.phase='live';show(true);$('quit').hidden=false;$('go').textContent=lvr?'Snap':dur?'Skip':tp?'Tap a defender':'Pick an answer';t0=performance.now();cancelAnimationFrame(raf);if(dur)tick()}
 function tick(){
   const left=Math.max(0,1-(performance.now()-t0)/dur);
   $('bar').style.transform=`scaleX(${left})`;$('clock').classList.toggle('low',left<.3);
@@ -393,8 +512,9 @@ function answer(k){
   fb.querySelector('span').textContent=lk.why;
   fb.querySelector('small').textContent=lk.src.startsWith('p.')?`Spring Install 1 · ${lk.src}`:lk.src;
   if(lk.type==='tap')draw();
+  if(lk.type==='live')animate(1,2,lk.kind==='run'?1100:1500,()=>$('fb').scrollIntoView({block:'nearest',behavior:'smooth'}));
   stats();$('go').textContent=S.i+1>=S.deck.length?'See results':'Next rep';
-  fb.scrollIntoView({block:'nearest',behavior:'smooth'});
+  if(lk.type!=='live')fb.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 function next(){S.i++;if(S.i>=S.deck.length)return done();rep();window.scrollTo({top:0})}
 function done(){
@@ -414,7 +534,7 @@ fig.addEventListener('click',e=>{const t=e.target.closest('.hit');if(!t||S.phase
 $('opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b&&!b.disabled)answer(+b.dataset.k)});
 $('go').onclick=()=>{
   if(S.phase==='idle')start();
-  else if(S.phase==='live'){if(dur)answer(-1)}
+  else if(S.phase==='live'){if(cur().type==='live'){if(S.sub==='pre')snap()}else if(dur)answer(-1)}
   else if(S.phase==='fb')next();
   else{const m=miss[pk]||[];m.length?start(shuffle([...m])):start()}
 };
@@ -429,7 +549,7 @@ $('keyBtn').onclick=()=>{
   Object.entries(groups).forEach(([cat,qs])=>{
     const h3=document.createElement('h3');h3.textContent=`${cat} (${qs.length})`;kl.appendChild(h3);
     qs.forEach(q=>{const d=document.createElement('div');d.className='ki';
-      const ans=q.type==='tap'?`Tap: ${FR[q.front][q.ti][0]}`:q.opts[0];
+      const ans=q.opts.length?q.opts[0]:`Tap: ${FR[q.front][q.ti][0]}`;
       [['cl',`${strip(q.call)} \u00b7 ${FM[q.form].n} vs ${q.fn}`],['qq',q.q],['an',ans],['wy',q.why],['sr',q.src.startsWith('p.')?`Spring Install 1 \u00b7 ${q.src}`:q.src]].forEach(([c,t])=>{const e=document.createElement('div');e.className=c;e.textContent=t;d.appendChild(e)});
       kl.appendChild(d)})});
   kl.hidden=false;$('keyBtn').textContent='Hide the answer key';kl.scrollIntoView({behavior:'smooth'});
@@ -437,7 +557,7 @@ $('keyBtn').onclick=()=>{
 $('reps').onchange=()=>{if(S.phase==='idle')stats()};
 document.addEventListener('keydown',e=>{
   if(e.target.tagName==='SELECT')return;
-  if(S.phase==='live'&&/^[1-4]$/.test(e.key)){const b=$('opts').children[+e.key-1];if(b)answer(+b.dataset.k)}
+  if(S.phase==='live'&&!$('opts').hidden&&/^[1-4]$/.test(e.key)){const b=$('opts').children[+e.key-1];if(b)answer(+b.dataset.k)}
   else if(S.phase==='fb'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();next()}
 });
 show(false);
