@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TE Read Trainer</title>
+<meta name="claude:search" content="A phone-first timed drill for tight ends. Each rep shows a defensive front drawn on a field with the play call; the player picks the right assignment, combo call, point or route rule from four answers before the clock runs out. Questions come from install packs, are randomized, score speed and accuracy, and replay missed reps. Like a quarterback read trainer or flashcard quiz for a football install.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+
+/* VOICE everyday/game: a phone drill a player runs between classes
+   IDEA the install sheet's front diagrams, played against the clock like a QB read trainer
+   PICTURE the field with the front drawn in RMU notation, point LB in orange, the Y in lime
+   COLOUR deep turf green housing, chalk white, defense red, point orange, TE lime
+   TYPE Saira Condensed for scoreboard + Inter
+   LAYOUT phone first: stats strip, field, call, clock, four full-width answers, sticky Next bar; wide screens put answers beside the field */
+:root{color-scheme:dark;--bg:#0c2014;--turf:#1d6236;--turf2:#1a5a31;--chalk:#f4f6f0;--ink:#f4f6f0;--mute:#a9c3b0;--line:rgba(244,246,240,.18);--def:#c9362c;--pt:#f08a24;--alt:#e9d43a;--te:#d9f53a;--ok:#2fbf5b;--bad:#e2483d;--card:#14301f}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:1100px;margin:0 auto;padding:10px max(14px,env(safe-area-inset-right,0px)) calc(96px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+h1{font:800 26px/1 "Saira Condensed",sans-serif;margin:0;letter-spacing:-.01em}
+h1 small{display:block;font:600 13px/1.3 Inter,sans-serif;color:var(--mute);margin-top:2px}
+.stats{display:flex;gap:6px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:3px 8px;text-align:center;min-width:50px}
+.stat b{display:block;font:800 20px/1.05 "Saira Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--mute)}
+.game{display:grid;gap:12px}
+@media(min-width:820px){.game{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}.board .fig{height:min(62vh,520px)}}
+.board{position:relative;border-radius:12px;overflow:hidden;border:2px solid #0a1a10}
+.fig{position:relative;height:clamp(240px,38svh,340px)}
+[hidden]{display:none!important}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tag{position:absolute;left:8px;bottom:8px;background:rgba(12,32,20,.88);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.key{position:absolute;right:8px;bottom:8px;display:flex;gap:8px;background:rgba(12,32,20,.88);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.panel{display:flex;flex-direction:column;gap:10px}
+.call{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--te);border-radius:10px;padding:8px 12px;font-size:15px}
+.call b{color:var(--te)}
+h2{font:700 18px/1.3 Inter,sans-serif;margin:0}
+.clock{height:8px;border-radius:999px;background:var(--card);overflow:hidden}
+.clock i{display:block;height:100%;width:100%;background:var(--te);transform-origin:left}
+.clock.low i{background:var(--bad)}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:10px;align-items:center;text-align:left;font:600 15px/1.3 Inter,sans-serif;color:#10231a;background:var(--chalk);border:2px solid transparent;border-radius:10px;padding:10px 12px;min-height:52px;cursor:pointer;touch-action:manipulation}
+.opt kbd{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:#10231a;color:var(--chalk);font:700 13px Inter,sans-serif}
+.opt:active:not(:disabled){transform:scale(.99)}
+.opt:focus-visible{outline:3px solid var(--te);outline-offset:2px}
+.opt:disabled{cursor:default;opacity:.5}
+.opt.ok{background:var(--ok);color:#fff;opacity:1}.opt.bad{background:var(--bad);color:#fff;opacity:1}
+.opt.ok kbd,.opt.bad kbd{background:rgba(0,0,0,.25)}
+.fb{border-radius:10px;padding:10px 12px;background:var(--card);border:1px solid var(--line);font-size:15px}
+.fb strong{display:block;font:800 22px/1.1 "Saira Condensed",sans-serif;margin-bottom:2px}
+.fb.ok strong{color:var(--ok)}.fb.bad strong{color:#ff8a80}
+.fb small{display:block;color:var(--mute);margin-top:6px;font-size:13px}
+.setup{display:grid;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.setup label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px}
+.keylist{display:grid;gap:14px}
+.keylist h3{font:800 22px/1 "Saira Condensed",sans-serif;margin:8px 0 0;color:var(--te)}
+.ki{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px}
+.ki .qq{font-weight:700}.ki .cl{color:var(--mute);font-size:13px}.ki .an{color:var(--ok);font-weight:700;margin-top:4px}.ki .wy{font-size:14px;margin-top:2px}.ki .sr{color:var(--mute);font-size:12px;margin-top:4px}
+.sum h2{font:800 32px/1 "Saira Condensed",sans-serif;margin:0 0 8px}
+.sum .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.sum ul{margin:6px 0 0;padding-left:18px;color:var(--mute);font-size:14px}
+.note{font-size:13px;color:var(--mute)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(12,32,20,.96);border-top:1px solid var(--line);padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));display:flex;gap:8px;justify-content:center;z-index:5}
+.go{flex:1;max-width:520px;font:800 22px/1 "Saira Condensed",sans-serif;letter-spacing:.02em;background:var(--te);color:#10231a;border:0;border-radius:12px;padding:14px;min-height:54px;cursor:pointer;touch-action:manipulation}
+.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:0 16px;font:600 15px Inter,sans-serif;min-height:54px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.opt:active{transform:none}}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header class="top">
+    <h1>TE Read Trainer<small id="packName">Spring Install 1</small></h1>
+    <div class="stats">
+      <div class="stat"><b id="sRep">1/10</b><span>Rep</span></div>
+      <div class="stat"><b id="sScore">0</b><span>Score</span></div>
+      <div class="stat"><b id="sStreak">0</b><span>Streak</span></div>
+    </div>
+  </header>
+
+  <main class="game">
+    <section class="board" aria-label="Defensive front">
+      <div class="fig" id="fig"></div>
+      <div class="tag" id="tag">Run</div>
+      <div class="key"><span><i style="background:var(--pt)"></i>Point</span><span><i style="background:var(--te)"></i>Y</span></div>
+    </section>
+    <section class="panel">
+      <div class="call" id="call"></div>
+      <h2 id="q"></h2>
+      <div class="clock" id="clock"><i id="bar"></i></div>
+      <div class="opts" id="opts"></div>
+      <div class="fb" id="fb" hidden></div>
+      <div class="sum" id="sum" hidden></div>
+      <div class="keylist" id="keyList" hidden></div>
+      <div class="setup" id="setup">
+        <label for="pack">Pack<select id="pack"></select></label>
+        <label for="mode">Rep type<select id="mode"><option value="mix" selected>Mix: quiz + tap the field</option><option value="tap">Tap the field (timed)</option><option value="quiz">Quiz only (untimed)</option></select></label>
+        <div class="row2">
+          <label for="secs">Tap-rep clock<select id="secs"><option value="10">10 sec</option><option value="8" selected>8 sec</option><option value="5">5 sec</option><option value="3">3 sec</option><option value="0">No clock</option></select></label>
+          <label for="reps">Reps<select id="reps"><option value="10" selected>10</option><option value="20">20</option><option value="999">All</option></select></label>
+        </div>
+        <button class="ghost" id="keyBtn" type="button">See every question and answer</button>
+        <div class="note">Quiz reps are untimed. Tap reps put the clock on the read: find the defender on the field and tap him. Answers come from the Spring 2026 Install 1 sheets (30/31, 40/41, Vet, Cheeks) and Coach’s reaction rules. The source shows after each rep.</div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="bar"><button class="go" id="go">Start drill</button><button class="ghost" id="quit" hidden>End</button></div>
+
+<script>
+{
+// ===== FIELD: x = yards from center (+ right), y = depth (+ = defense). Flags: p = point (orange), y = alternate (yellow), z = no point (pale)
+const CB=[['B',-15,8],['C',16,8]];
+// Linemen are placed by technique: [label, blocker, side]. Side L/R = which half of the blocker he shades (screen left/right), H = head up.
+const B30={Y:-6,LT:-4,LG:-2,C:0,RG:2,RT:4},B40={LT:-4,LG:-2,C:0,RG:2,RT:4,Y:6};
+const dl=bx=>(l,b,s)=>[l,bx[b]+(s==='L'?-.85:s==='R'?.85:0),1.9,'',0,b,s];
+const d3=dl(B30),d4=dl(B40);
+const FR={
+ // 30/31 · Under Dice Lt 30 (Y on the left = backside, play goes right)
+ 'o30':[d3('AA','Y','R'),d3('TT','LG','L'),d3('NN','C','R'),d3('EE','RT','R'),['$',-9,5],['W',-3,5],['M',1,5,'p'],['S',7,5],['F',0,12],...CB],
+ 'og30':[d3('AA','Y','L'),d3('TT','LG','R'),d3('NN','RG','R'),d3('EE','RT','R'),['$',-9,5],['W',-2.6,5],['M',1.4,5,'p'],['S',8,5],...CB],
+ 'o9b30':[d3('AA','Y','L'),d3('TT','LG','L'),d3('NN','C','R'),d3('EE','RT','R'),['W',-2.6,5],['M',2,5,'p'],['S',7.4,3.4,'',1],['F',9,11],...CB],
+ 'u30':[d3('AA','LT','L'),d3('NN','C','L'),d3('TT','RG','R'),d3('EE','RT','R'),['$',-9,5],['W',-3,5],['M',1,5,'p'],...CB],
+ 'ug30':[d3('AA','Y','L'),d3('NN','LG','R'),d3('TT','RG','R'),d3('EE','RT','R'),['$',-9,5],['W',-2,5],['M',1.6,5,'p'],...CB],
+ 'ok330':[d3('JJ','Y','L'),d3('TT','LT','L'),d3('NN','C','H'),d3('EE','RT','R'),['$',-9.5,5],['W',-2,5,'y'],['M',2,5,'p'],...CB],
+ 'oks30':[['JJ',-8.2,1.9],d3('TT','LT','L'),d3('NN','C','H'),d3('EE','RT','R'),['W',-3.4,5],['M',0,5,'z'],['S',4.6,5],...CB],
+ 'bear30':[['W',-8.2,3],d3('AA','LG','L'),d3('NN','C','H'),d3('TT','RG','R'),d3('EE','RT','R'),['M',-2.6,5],['S',1.6,5,'p'],...CB],
+ 'okie30':[d3('JJ','Y','L'),d3('TT','LT','R'),d3('NN','C','H'),d3('EE','RT','R'),['W',-2,5],['M',1.6,5,'p'],['S',7,4],...CB],
+ // 40/41 · Under Dare Rt 40 (Y on the right = playside, H wing left)
+ 'o40':[d4('AA','LT','L'),d4('NN','C','L'),d4('TT','RG','R'),d4('EE','Y','L'),['F',-8.4,5],['W',-3,5],['M',2.4,5,'p'],['S',8,5],['$',1,12],...CB],
+ 'og40':[d4('AA','LT','L'),d4('NN','LG','R'),d4('TT','RG','R'),d4('EE','Y','L'),['F',-9,5],['W',-2.6,5],['M',2.4,5,'p'],['S',8.6,5],...CB],
+ 'o9s40':[d4('AA','LT','L'),d4('NN','C','L'),d4('TT','RG','R'),d4('EE','Y','R'),['W',-3,5],['M',0,5,'z'],['S',4.6,5],...CB],
+ 'u40':[d4('AA','LT','L'),d4('TT','LG','R'),d4('NN','C','R'),d4('EE','RT','R'),['S',8,2.8],['F',-9,5],['W',-1.4,5],['M',2.4,5,'p'],...CB],
+ 'ug40':[d4('AA','LT','L'),d4('TT','LG','R'),d4('NN','RG','L'),d4('EE','Y','L'),['F',-7,5],['W',-1,5],['M',2.4,5,'p'],['S',9,5],...CB],
+ 'ok40':[['JJ',-8.2,1.9],d4('TT','LT','L'),d4('NN','C','H'),d4('EE','RT','R'),['S',8,2.8],['$',-8.6,5],['W',-2,5,'y'],['M',2.2,5,'p'],...CB],
+ 'oks40':[['JJ',-8.2,1.9],d4('TT','LT','L'),d4('NN','C','H'),d4('EE','RT','R'),['$',8.4,2.2],['W',-3,5],['M',.4,5,'z'],['S',4.4,5],...CB],
+ 'bc40':[['W',-8.2,2.6],d4('AA','LG','L'),d4('NN','C','H'),d4('TT','RG','R'),['$',4.9,2.6],d4('EE','Y','R'),['M',-2.6,5],['S',1.6,5,'p'],...CB],
+ // pass looks
+ '2hi':[d4('AA','LT','L'),d4('NN','C','L'),d4('TT','RG','R'),d4('EE','RT','R'),['W',-3,5],['M',.6,5],['S',7,5],['F',-9,12],['$',9,12],...CB],
+ 'lbo':[d4('AA','LT','L'),d4('NN','C','L'),d4('TT','RG','R'),d4('EE','RT','R'),['W',-8.4,2.8],['M',.6,5],['S',4.4,5],['F',-9,12],['$',9,12],['B',-16,7],['C',17,7]],
+ 'lbi':[d4('AA','LT','L'),d4('NN','C','L'),d4('TT','RG','R'),d4('EE','RT','R'),['W',-5.6,3],['M',.6,5],['S',4.4,5],['F',-9,12],['$',9,12],['B',-16,7],['C',17,7]],
+ '1hi':[d4('AA','LT','L'),d4('NN','C','L'),d4('TT','RG','R'),d4('EE','RT','R'),['W',-3,5],['M',.6,5],['S',4.4,5],['$',10,5.5],['F',0,13],...CB],
+ 'q4':[d4('AA','LT','L'),d4('NN','C','L'),d4('TT','RG','R'),d4('EE','RT','R'),['W',-3,5],['M',.6,5],['S',4.4,5],['F',-8,9],['$',8,8.5],['B',-15,7],['C',16,7]],
+ '2deep':[d4('AA','LT','L'),d4('NN','C','L'),d4('TT','RG','R'),d4('EE','RT','R'),['W',-3,5],['M',.6,5],['S',4.4,5],['F',-11,13.3],['$',11,13.3],['B',-15,4],['C',16,4]]
+};
+const OL=[['',-4,-.7,0,'LT'],['',-2,-.7,0,'LG'],['C',0,-.7,0,'C'],['',2,-.7,0,'RG'],['',4,-.7,0,'RT']];
+const FM={
+ dice:{n:'Dice Lt',p:[...OL,['Y',-6,-.7,1,'Y'],['Z',-14,-1.6],['H',10,-1.6],['X',17,-.7],['Q',0,-1.9],['T',0,-6]]},
+ dare:{n:'Dare Rt',p:[...OL,['Y',6,-.7,1,'Y'],['H',-5.3,-1.7],['X',-15,-.7],['Z',17,-1.6],['Q',0,-1.9],['T',0,-6]]},
+ trips:{n:'Trips Rt',p:[...OL,['Y',6,-.7,1,'Y'],['X',-16,-.7],['H',10,-1.6],['Z',16,-.7],['Q',0,-1.9],['T',0,-6]]},
+ dip:{n:'Dip Lt',p:[...OL,['Y',-7,-1.6,1,'Y'],['Z',-16,-.7],['H',11,-1.6],['X',17,-.7],['Q',0,-5],['T',-2.6,-5]]}
+};
+
+// ===== PACKS: every answer is from the Spring 2026 Install 1 PDF. Correct answer is always listed first.
+const Q=(cat,form,front,fn,call,q,opts,why,src,o={})=>({cat,form,front,fn,call,q,opts,why,src,r:o.r});
+const PACKS={i1:{name:'Spring Install 1',reps:[
+ // ---- 40/41 Tight Zone (TE): Y is playside
+ Q('Assignment','dare','o40','Over','Under Dare Rt <b>40</b> · Tight Zone (TE)','You are the playside Y. What is your assignment?',
+  ['“Zone” PS D gap','“Zone” PS C gap','“Zone” BS C gap','Climb to the S'],'Playside TE on 40/41: “Zone” playside D gap.','p. 7'),
+ Q('Technique','dare','o40','Over','Under Dare Rt <b>40</b> · Tight Zone (TE)','Playside Y. What is your footwork?',
+  ['Lead–lateral vertical','90 vertical / tight bucket','Lead vertical / angle','90 / lead vertical'],'Playside TE: lead–lateral vertical, aiming point middle of numbers, strong inside hand.','p. 7'),
+ Q('Technique','dare','o40','Over','Under Dare Rt <b>40</b> · Tight Zone (TE)','Playside Y. Where is your aiming point?',
+  ['Middle of the numbers','Near number','Playside number','Outside shoulder'],'Playside TE on 40: AP middle of numbers, strong inside hand.','p. 7'),
+ Q('Combo call','dare','og40','Over G','Under Dare Rt <b>40</b>','Front is Over G. What is the call on the Y?',
+  ['GONE','TOE','TIE','GOT'],'40 vs Over G: the Y side is a GONE call.','p. 8'),
+ Q('Combo call','dare','o9s40','Over 9 Stack (heavy box)','Under Dare Rt <b>40</b>','Front is Over 9 Stack. What is the call on the Y?',
+  ['TIE','GONE','TOE','CIG'],'40 vs Over 9 Stack (heavy box): TIE on the tackle and Y.','p. 8'),
+ Q('Combo call','dare','ug40','Under G','Under Dare Rt <b>40</b>','Front is Under G. What is the call on the Y?',
+  ['TOE','TIE','GONE','GOT'],'40 vs Under G: TOE on the tackle and Y (CIG inside).','p. 8'),
+ Q('Combo call','dare','o40','Over','Under Dare Rt <b>40</b>','S is outside you. When can you make the GONE call?',
+  ['If you are clean to the S','Any time vs Over','Only if the 5 loops','Only with a GANG call'],'Install note on the Over card: CAN “GONE” IF CLEAN TO S.','p. 7'),
+ // ---- Defender reactions (Coach's rules)
+ Q('Reaction','dare','ug40','Under G','Under Dare Rt <b>40</b> · TOE call','TOE call. The end crosses your face. What now?',
+  ['Pass him to the tackle, climb to the +1','Chase him down the line','Stay on him to the whistle','Release to the flat'],'On TOE or TIE the end can be passed off to the tackle, so you move on to the +1.','Coach’s rule'),
+ Q('Reaction','dare','o9s40','Over 9 Stack (heavy box)','Under Dare Rt <b>40</b> · TIE call','TIE call. The end crosses your face. What now?',
+  ['Pass him to the tackle, climb to the +1','Take him, he crossed your face','Kick out the S','Turn and seal the end inside'],'On TOE or TIE the end can be passed off to the tackle, so you move on to the +1.','Coach’s rule'),
+ Q('Reaction','dare','ug40','Under G','Under Dare Rt <b>40</b> · TOE call','TOE call. What is your rule on the combo?',
+  ['Block whoever is in the D gap','Always take the end','Always climb to the +1','Help the tackle, then climb'],'On TOE or TIE you are responsible for whatever is in the D gap: the end or the +1.','Coach’s rule'),
+ Q('Reaction','dare','ug40','Under G','Under Dare Rt <b>40</b> · TOE call','TOE call. The end stays square and works outside into your D gap. Who do you block?',
+  ['The end, he is in your D gap','Pass him off and climb to the +1','The S, he is the +1','Nobody, release to the safety'],'You own the D gap. If the end is in it, you take the end.','Coach’s rule'),
+ Q('Reaction','dare','o9s40','Over 9 Stack (heavy box)','Under Dare Rt <b>40</b> · TIE call','TIE call. The end crosses your face and the +1 fills outside in your D gap. Who do you block?',
+  ['The +1, he is in your D gap','The end, he crossed your face','Climb past both to the safety','Double the end with the tackle'],'The end goes to the tackle. You own the D gap, so the +1 in it is yours.','Coach’s rule'),
+ Q('2nd level','dare','ug40','Under G','Under Dare Rt <b>40</b> · climbing to the +1','You climb to the +1 and he plays you inside-out. Aiming point and finish?',
+  ['Inside number, drive him out','Outside number, wall him inside','Middle of numbers, stalemate','Near shoulder, cut him'],'Vs an inside-out backer: aim at his inside number and drive him out.','Coach’s rule'),
+ Q('2nd level','dare','og40','Over G','Under Dare Rt <b>40</b> · climbing to the +1','The +1 plays you outside-in, fast over the top to the D gap. Aiming point?',
+  ['Still his inside number','Switch to his outside number','Cut him at the knees','Let him go, climb to the safety'],'Even vs outside-in, you still want his inside number to protect A gap to A gap.','Coach’s rule'),
+ Q('2nd level','dare','og40','Over G','Under Dare Rt <b>40</b> · climbing to the +1','He beats you over the top and you can’t get his inside number. Your answer?',
+  ['Wash him past the play','Turn and wall him inside','Cut him','Let him go, find the safety'],'If you lose the inside number, wash him: run him past the play.','Coach’s rule'),
+ Q('2nd level','dare','og40','Over G','Under Dare Rt <b>40</b> · climbing to the +1','Why do you take his inside number and drive him out?',
+  ['To protect A gap to A gap','To set the edge for a bounce','To open the D gap for the back','To get him off the QB pull'],'The goal at the second level is to protect A gap to A gap.','Coach’s rule'),
+ Q('Reaction','dare','og40','Over G','Under Dare Rt <b>40</b> · GONE call','GONE call. The end crosses your face. What now?',
+  ['Nothing changes, you are gone to the next piece','Pass him to the tackle, climb to the +1','Take him, he crossed your face','Stop and wall him off'],'On GONE the end’s movement doesn’t matter. You are gone to the next piece.','Coach’s rule'),
+ Q('Reaction','dare','og40','Over G','Under Dare Rt <b>40</b> · GONE call','GONE call. The end engages you and works outside. What now?',
+  ['Nothing changes, you are gone to the next piece','Ride him outside','Pass him to the tackle, climb to the +1','Reach him back inside'],'On GONE the end’s movement doesn’t matter. You are gone to the next piece.','Coach’s rule'),
+ Q('Combo call','dare','o40','Over','Under Dare Rt <b>40</b>','Base 40 vs Over. What call ties the playside tackle and Y together?',
+  ['TOE','TIE','GOT','COG'],'Base 40 card vs Over shows TOE on the tackle and Y, COG inside, BASE and BS C backside.','p. 7'),
+ Q('Assignment','dare','o40','Over','Under Dare Rt <b>40</b> · you are the H','You are the backside H on 40. What is your assignment?',
+  ['“Zone” BS C gap','“Zone” PS D gap','“Zone” BS B gap','Lead through for the W'],'Backside TE on 40/41: “Zone” BS C gap. Coaching points: backside B, backside C.','p. 7'),
+ Q('Combo call','dare','o40','Over','Under Dare Rt <b>40</b> · you are the H','Backside H vs Over. If the A-head loops, what do you do?',
+  ['SIFT','BOX IT','GANG','Base him'],'Install note on the Over card: IF “A” LOOPS, SIFT.','p. 7'),
+ Q('Point','dare','o40','Over','Under Dare Rt <b>40</b>','Who is the point on 40?',
+  ['1st playside LB','Most dangerous rusher','The Mike, always','The safety'],'40/41 point: 1st playside LB. QB note: outside if you see blitz playside.','p. 7'),
+ Q('Point','dare','bc40','Bear Choke','Under Dare Rt <b>40</b>','Front is Bear Choke. Who is the point?',
+  ['S','M','W','$'],'40 vs Bear Choke: the S is marked as the point.','p. 8'),
+ Q('Front call','dare','oks40','Okie Stack','Under Dare Rt <b>40</b>','Front is Okie Stack. What is the run call?',
+  ['ZEBRA','GANG','BLOOD','POSSE'],'40 vs Okie Stack is a ZEBRA call, with GOT inside and BS A, BS C backside.','p. 8'),
+ Q('Front call','dare','ok40','Okie (not 5 PS)','Under Dare Rt <b>40</b>','Okie, not 5 playside. What are the calls?',
+  ['BASE / BOX','ZEBRA','GANG IT','POSSE'],'40 vs Okie (not 5 PS): “BASE” “BOX”, with BOX = BS TEST.','p. 8'),
+ // ---- 30/31 Tight Zone (SE): Y is backside in Dice Lt
+ Q('Assignment','dice','o30','Over','Under Dice Lt <b>30</b> · Tight Zone (SE)','The play goes away from you. What is the backside Y assignment?',
+  ['“Zone” BS C gap','“Zone” PS D gap','“Zone” BS B gap','No assignment (NA)'],'30/31 backside TE: “Zone” BS C gap. Playside TE is NA because the play goes to the SE side.','p. 5'),
+ Q('Technique','dice','o30','Over','Under Dice Lt <b>30</b>','Backside Y. What is your footwork?',
+  ['Lead–lateral vertical / tight bucket','Lead–lateral vertical','90 / lead vertical','Lead vertical / angle'],'Backside TE on 30: lead–lateral vertical / tight bucket, strong inside hand.','p. 5'),
+ Q('Technique','dice','o30','Over','Under Dice Lt <b>30</b>','Backside Y vs base. Where is your aiming point?',
+  ['Playside number','Middle of the numbers','Near number','Backside number'],'Backside TE on 30: AP vs base, playside number.','p. 5'),
+ Q('Assignment','dice','o30','Over','Under Dice Lt <b>30</b>','Backside Y on 30. What are your coaching point gaps?',
+  ['Backside B, backside C, backside D','Backside B, backside C','Base, BS A, backside B','Playside C, playside D'],'Coaching points for the backside TE on 30: backside B, backside C, backside D. Alert: box it.','p. 5'),
+ Q('Front call','dice','ok330','Okie (only 3 PS)','Under Dice Lt <b>30</b>','Okie, only 3 playside. Calls are BASE / BOX. What does the backside get?',
+  ['TEST','SIFT','MATE','GONE'],'30 vs Okie (only 3 PS): “BASE” “BOX”, and BOX = BS TEST at the Y.','p. 6'),
+ Q('Front call','dice','o9b30','Over 9 w/ PS blitz','Under Dice Lt <b>30</b>','Over 9 with the S blitzing playside. What is the call?',
+  ['GANG IT','ZEBRA','BLOOD','BOX'],'30 vs Over 9 with playside blitz: GANG IT. QB point rule: GANG if +1 blitz.','p. 6'),
+ Q('Front call','dice','bear30','Bear','Under Dice Lt <b>30</b>','Front is Bear. What is the run call?',
+  ['ZEBRA','GANG','POSSE','BASE'],'30 vs Bear is a ZEBRA call.','p. 6'),
+ Q('Point','dice','okie30','Okie','Under Dice Lt <b>30</b>','Okie, Mike in the box. Who is the point?',
+  ['M','W','S','JJ'],'30 vs Okie: ZEBRA call with the M marked as the point.','p. 6'),
+ // ---- Alternates / adjustments
+ Q('Adjustment','dice','o30','Over','30/31 · Alternates','Slow zone inside, junk front, step and sort. Which call?',
+  ['ZORRO','ZEBRA','BLOOD','POSSE'],'ZORRO: slow zone inside junk, step and sort (all).','p. 5'),
+ Q('Adjustment','dice','o30','Over','30/31 · Alternates','The −1 moves away or there is a backside blitz. Which call slows the backside?',
+  ['BLOOD','BOX','GANG','ZORRO'],'BLOOD: −1 moves away or BS blitz (slows BS).','p. 5'),
+ Q('Adjustment','dice','o30','Over','30/31 · Alternates','5 for 5 and the backside is big. Which call?',
+  ['BOX','BLOOD','POSSE','ZEBRA'],'BOX: 5 for 5, BS is big [“MATE” BST SIFT].','p. 5'),
+ Q('Adjustment','dice','o30','Over','30/31 · Alternates','Playside 3-tech with playside pressure. Which call (playside OL)?',
+  ['POSSE','GANG','ZORRO','BOX'],'POSSE: if PS 3T and PS pressure (playside OL).','p. 5'),
+ Q('Adjustment','dice','o30','Over','30/31 · Alternates','Playside 1-tech with playside pressure. Which call (all)?',
+  ['GANG','POSSE','BLOOD','ZEBRA'],'GANG: if 1T and PS pressure (all).','p. 5'),
+ Q('Adjustment','dice','o30','Over','30/31 · Alternates','What does ZEBRA tell the line?',
+  ['Slow zone playside, still double if possible, no point','Slow zone inside junk, step and sort','Slows the backside','Everyone blocks man on'],'ZEBRA: slow zone PS, still doubles if possible (no point).','p. 5'),
+ // ---- Pass game
+ Q('Pass game','trips','2hi','2-high','Trips Rt 60 <b>Vet</b>','You are the Y in Trips Rt 60 Vet. What route?',
+  ['Bender','Seam','Trace','Check sit'],'Trips Rt 60 Vet: Y runs the bender, H the seam, Z the trace, T the check sit.','p. 19'),
+ Q('Pass game','trips','2hi','2-high','Trips Rt 60 <b>Vet</b>','Bender. After the stem, what is the rule?',
+  ['Clear the 2nd level, look for the ball','Settle at 6 and face the QB','Break flat at 3–5','Stay +2 on the hash'],'Bender: read MOFC/MOFO, clear 2nd level, look for ball. Divider landmark.','p. 19'),
+ Q('Pass game','trips','2hi','2-high','Trips Rt 60 <b>Vet</b>','Trips Rt 60 Vet, no thumbs given. You are the Y. What do you do?',
+  ['Run the bender, 3x1 Vet has no thumbs','Check for thumbs','Run the seam','Run the trace'],'3x1 Vet has no thumbs call. #3 runs the bender, #2 the seam, #1 the trace.','p. 19 · Coach’s rule'),
+ Q('Pass game','dip','2hi','2-high','Dip Lt 60 <b>Vet</b>','The call is Dip Lt 60 Vet, with no thumbs direction. You are the Y. What do you do?',
+  ['Check for thumbs','Run the seam','Run the bender','Run the trace'],'No direction was given after Vet, so the Y checks for thumbs before he knows seam or bender.','Coach’s rule'),
+ Q('Pass game','dip','2hi','2-high','Dip Lt 60 <b>Vet</b> · <b>Thumbs Rt</b>','Dip Lt 60 Vet, Thumbs Rt. You are the Y. What route?',
+  ['Seam','Bender','Trace','Check sit'],'Dip Lt 60 Vet (Thumbs Rt): Y seam with a divider landmark, H bender.','p. 19'),
+ Q('Pass game','dip','2hi','2-high','Dip Lt 60 <b>Vet</b> · <b>Thumbs Lt</b>','Dip Lt 60 Vet, Thumbs Lt. You are the Y. What route?',
+  ['Bender','Seam','Trace','Check sit'],'Vet (Thumbs Lt) 2x2: the #2 on the left runs the bender, the #2 on the right runs the seam.','p. 19'),
+ Q('Coverage','trips','1hi','Middle closed','Trips Rt 60 <b>Vet</b> · Y bender','Middle of the field closed. What does the bender do?',
+  ['Keep it up the seam, nothing changes','Snap it flat','Bend it skinny to the post','Sit it down at 6'],'MOFC: keep it up the seam. Nothing changes in the route.','Coach’s rule'),
+ Q('Coverage','trips','q4','Middle open · quarters','Trips Rt 60 <b>Vet</b> · Y bender','Middle open. The safety is playing quarters, looking to buy you and play you man. What does the bender do?',
+  ['Snap it flat','Keep it skinny','Keep it up the seam','Sit it down'],'MOFO with a quarters safety matching you man: snap it flat.','Coach’s rule'),
+ Q('Coverage','trips','2deep','Middle open · true Cover 2','Trips Rt 60 <b>Vet</b> · Y bender','Middle open. True Cover 2 safety, giving you cushion. What does the bender do?',
+  ['Keep it skinnier','Snap it flat','Stay up the seam','Sit it down'],'MOFO with a true Cover 2 safety or cushion: keep it skinnier.','Coach’s rule'),
+ Q('Coverage','trips','q4','Middle open','Trips Rt 60 <b>Vet</b> · Y bender','Middle open. What decides between snapping it flat and keeping it skinny?',
+  ['How the safety plays you over the top','Where the Mike drops','The corner’s leverage','The down and distance'],'MOFO: it depends on the safety. Quarters and matching man = snap it flat. True Cover 2 or cushion = keep it skinnier.','Coach’s rule'),
+ Q('LB read','dip','lbo','Backer over the Y','Dip Lt 60 <b>Vet</b> · Y seam','The backer is on you at the line. How do you tell if he is playing man?',
+  ['His eyes are on you, he wants to take you on, and his leverage','The coverage call from the safety','Where the Mike lines up','The down and distance'],'Read his demeanor: eyes on you and looking to truly take you on. Leverage tells you too.','Coach’s rule'),
+ Q('LB read','dip','lbo','Backer outside leverage','Dip Lt 60 <b>Vet</b> · Y seam','The backer sits outside leverage with eyes on you. What is he likely playing?',
+  ['Man','Zone','A blitz','Spy on the QB'],'Outside leverage with eyes on you: a lot of times he is looking to play man.','Coach’s rule'),
+ Q('LB read','dip','lbi','Backer working in','Dip Lt 60 <b>Vet</b> · Y seam','Vet seam with a backer on you. Which way do you want to win?',
+  ['Outside, then get to +2 on the hash','Inside, under him','Straight through his chest','Stop and sit in front of him'],'On Vet you think win outside: get outside the defender and get to your landmark, +2 of the hash.','Coach’s rule'),
+ Q('LB read','dip','lbi','Backer working in','Dip Lt 60 <b>Vet</b> · Y seam','You beat the backer outside. When do you look for the ball?',
+  ['Once you clear the 2nd-level defender','Right off the line','At 10 yards no matter what','Only after you break'],'Beat him outside, clear the second-level defender, get to the landmark, then look for the ball.','Coach’s rule'),
+ Q('LB read','dip','lbo','Backer outside leverage','Dip Lt 60 <b>Vet</b> · Y seam','You can’t get outside of him. What now?',
+  ['Press him to your landmark, then slip inside onto it and work up','Give up the seam and sit down','Go around him wide past the numbers','Stop and block him'],'Press him outside to your landmark. If he is still outside of you there, slip inside onto the landmark and work up.','Coach’s rule'),
+ Q('LB read','dip','lbi','Backer playing zone','Dip Lt 60 <b>Vet</b> · Y seam','The backer gets hands on you but is playing zone. How does the seam change?',
+  ['It doesn’t: win outside, get to +2 on the hash','Sit it down in the window','Bend it to the middle','Snap it flat'],'Vs a zone backer you run it essentially the same way: win outside and get to your landmark.','Coach’s rule'),
+ Q('Pass game','trips','2hi','2-high','<b>Vet</b> · seam','What is the seam landmark in Vet?',
+  ['+2 on the hash','Top of the numbers','Middle of the field','Divider'],'Vet seam: +2 hash.','p. 19'),
+ Q('Pass game','trips','2hi','2-high','Trips Rt <b>Cheeks</b> 30 Waffle Crank','You are the Y. What route?',
+  ['Waffle','Over','In','Slam flat'],'Trips Rt Cheeks 30 Waffle Crank: Y waffle, H over, Z in, X crack corner.','p. 21'),
+ Q('Pass game','trips','2hi','2-high','<b>Cheeks</b> · over route','Over route in Cheeks. Depth and rule?',
+  ['10 yards, get in front of the QB','10–12, in breaking','2–3 yards on a 2 count','5 yards, sit'],'Cheeks over: 10 yards, get in front of QB.','p. 21'),
+ Q('Pass game','trips','2hi','2-high','<b>Cheeks</b> · slam flat','Slam flat in Cheeks. Timing and depth?',
+  ['2 count, 2–3 yards','Immediate, 5 yards','3 count, 10 yards','Release vertical first'],'Cheeks slam flat: 2 count, 2–3 yards.','p. 21')
+]}};
+// ===== end PACKS
+// ===== TAP REPS: built from the fronts. The orange defender on each install card is the point.
+{const FN={o30:['Over','p. 5'],og30:['Over G','p. 6'],o9b30:['Over 9 w/ PS blitz','p. 6'],u30:['Under','p. 6'],ug30:['Under G','p. 6'],ok330:['Okie (only 3 PS)','p. 6'],bear30:['Bear','p. 6'],okie30:['Okie','p. 6'],
+  o40:['Over','p. 7'],og40:['Over G','p. 8'],u40:['Under','p. 8'],ug40:['Under G','p. 8'],ok40:['Okie (not 5 PS)','p. 8'],bc40:['Bear Choke','p. 8']};
+ Object.entries(FN).forEach(([k,[fn,src]])=>{const ti=FR[k].findIndex(d=>d[3]==='p');if(ti<0)return;const t=k.endsWith('30');
+  PACKS.i1.reps.push({type:'tap',cat:'Tap: the point',form:t?'dice':'dare',front:k,fn,call:t?'Under Dice Lt <b>30</b>':'Under Dare Rt <b>40</b>',q:'Tap the point.',opts:[],ti,why:`${t?'30':'40'} vs ${fn}: the point is the ${FR[k][ti][0]}.`,src})});
+ Object.entries(FN).forEach(([k,[fn]])=>{const fr=FR[k],pi=fr.findIndex(d=>d[3]==='p');if(pi<0)return;const t=k.endsWith('30');
+  const bk=fr.map((d,i)=>[d,i]).filter(([d])=>!d[5]&&d[2]>=2.5&&d[2]<=7&&d[0]!=='B'&&d[0]!=='C').sort((a,b)=>a[0][1]-b[0][1]);
+  const at=bk.findIndex(([,i])=>i===pi);
+  [[1,'+1'],[-1,'\u22121'],[2,'+2'],[-2,'\u22122']].forEach(([n,nm])=>{const e=bk[at+n];if(!e)return;
+   PACKS.i1.reps.push({type:'tap',cat:`Tap: the ${nm}`,form:t?'dice':'dare',front:k,fn,call:t?'Under Dice Lt <b>30</b>':'Under Dare Rt <b>40</b>',q:`Tap the ${nm}.`,opts:[],ti:e[1],
+    why:`The point is the ${fr[pi][0]}. Count backers from the point, plus toward the play, minus away: the ${nm} is the ${e[0][0]}.`,src:'Coach\u2019s rule'})})});
+ PACKS.i1.reps.push({type:'tap',cat:'Tap: your man',form:'dare',front:'o40',fn:'Over',call:'Under Dare Rt <b>40</b> \u00b7 GONE call',q:'You are clean and make the GONE call. Tap who you go to.',opts:[],ti:FR.o40.findIndex(d=>d[0]==='S'),why:'Install note on the Over card: CAN \u201cGONE\u201d IF CLEAN TO S.',src:'p. 7'});}
+
+const $=id=>document.getElementById(id);
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let pk='i1',S={phase:'idle',deck:[0],i:0,score:0,streak:0,hits:0,times:[],missed:[]};
+let miss=ls.get('teRT.miss2',{}),t0=0,raf=0,dur=5000;
+const reps=()=>PACKS[pk].reps, cur=()=>reps()[S.deck[S.i]??0];
+$('pack').innerHTML=Object.entries(PACKS).map(([k,p])=>`<option value="${k}">${p.name} · ${p.reps.length} reps</option>`).join('');
+
+const fig=$('fig');
+function draw(){
+  const lk=cur(),W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+  // Two true-scale views: box reps zoom to the tackle box, pass and coverage reps show the full field.
+  const full=lk.view?lk.view==='full':['Pass game','Coverage'].includes(lk.cat);
+  const xm=full?19:10.5,y0=-7,y1=full?13.5:8.5,k1=(W-8)/(2*xm),cx=W/2;
+  const X=x=>cx+x*k1,inView=(x,y)=>Math.abs(x)<=xm+.3&&y<=y1-.6;
+  const sy=(H-8)/(y1-y0),Y=y=>H-4-(y-y0)*sy;
+  const r=Math.max(full?8:10,Math.min(full?11:16,k1*.48,sy*.62)),fs=r>11?13:11;
+  const tap=lk.type==='tap',hide=tap&&S.phase!=='fb',defs=FR[lk.front]||[];
+  let g=`<rect width="${W}" height="${H}" fill="var(--turf)"/>`;
+  for(let y=-5;y<=10;y+=5)g+=`<rect x="0" y="${Y(y+2.5)}" width="${W}" height="${2.5*sy}" fill="var(--turf2)"/>`;
+  for(let y=-6;y<=Math.floor(y1);y++)for(const hx of[-6.7,6.7])g+=`<line x1="${X(hx)-(full?5:8)}" x2="${X(hx)+(full?5:8)}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--chalk)" stroke-opacity=".35" stroke-width="2"/>`;
+  for(let y=-5;y<=10;y+=5)g+=`<line x1="0" x2="${W}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--chalk)" stroke-opacity=".25" stroke-width="1.5"/>`;
+  g+=`<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#7fc4ff" stroke-width="2.5" stroke-dasharray="9 6"/>`;
+  // shading on the offense: which half of each blocker a lineman is on
+  const shade={};defs.forEach(d=>{if(d[5])shade[d[5]]=d[6]});
+  FM[lk.form].p.forEach(([l,x,y,te,key])=>{
+    if(!inView(x,y))return;
+    const px=X(x),py=Y(y),sq=l==='C',sd=key&&shade[key];
+    let body=sq?`<rect x="${-r}" y="${-r}" width="${2*r}" height="${2*r}" rx="3" fill="${te?'var(--te)':'var(--chalk)'}"/>`:`<circle r="${r}" fill="${te?'var(--te)':'var(--chalk)'}"/>`;
+    if(sd==='L'||sd==='R'){const s=sd==='L'?-1:1;body+=sq?`<rect x="${s<0?-r:0}" y="${-r}" width="${r}" height="${2*r}" fill="var(--def)"/>`:`<path d="M0 ${-r} A${r} ${r} 0 0 ${s>0?1:0} 0 ${r} Z" fill="var(--def)"/>`}
+    if(sd==='H')body+=`<rect x="-2.5" y="${-r}" width="5" height="${2*r}" fill="var(--def)"/>`;
+    body+=sq?`<rect x="${-r}" y="${-r}" width="${2*r}" height="${2*r}" rx="3" fill="none" stroke="#10231a" stroke-width="1.5"/>`:`<circle r="${r}" fill="none" stroke="#10231a" stroke-width="1.5"/>`;
+    if(te)body=`<circle r="${r+5}" fill="none" stroke="var(--te)" stroke-width="2" opacity=".7"/>`+body;
+    const txt=l&&!sq?`<text y="${fs*.36}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#10231a" paint-order="stroke" stroke="${sd?'#fff':'none'}" stroke-width="3">${l}</text>`:'';
+    g+=`<g transform="translate(${px},${py})">${body}${txt}</g>`;
+  });
+  defs.forEach(([l,x,y,f,blz],i)=>{
+    if(!inView(x,y))return;
+    const ff=hide&&f==='p'?'':f,dlm=!!defs[i][5];
+    const fill=ff==='p'?'var(--pt)':ff==='y'?'var(--alt)':ff==='z'?'#e5a9a2':'var(--def)',ink=ff?'#10231a':'#fff';
+    const rr=r;
+    if(tap&&S.phase==='fb'&&(i===lk.ti||i===S.tapPick))g+=`<circle cx="${X(x)}" cy="${Y(y)}" r="${rr+6}" fill="none" stroke="${i===lk.ti?'var(--ok)':'var(--bad)'}" stroke-width="4"/>`;
+    if(blz)g+=`<path d="M${X(x)} ${Y(y)+rr} L${X(x-1.6)} ${Y(1.9)}" stroke="var(--def)" stroke-width="3" marker-end="url(#bh)"/>`;
+    g+=`<g transform="translate(${X(x)},${Y(y)})"><circle r="${rr}" fill="${fill}" stroke="#fff" stroke-width="1.5"/><text y="${fs*.36}" text-anchor="middle" font-size="${l.length>1?fs-1:fs}" font-weight="800" fill="${ink}">${l}</text>${tap&&S.phase==='live'?`<circle class="hit" data-i="${i}" r="${rr*1.5}" fill="transparent" style="cursor:pointer"/>`:''}</g>`;
+  });
+  fig.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${lk.fn} front vs ${FM[lk.form].n}"><defs><marker id="bh" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--def)"/></marker></defs>${g}</svg>`;
+}
+const ro=new ResizeObserver(draw);ro.observe(fig);
+
+function stats(){
+  const tot=S.phase==='idle'?Math.min(+$('reps').value,reps().length):S.deck.length;
+  $('sRep').textContent=`${Math.min(S.i+1,tot)}/${tot}`;$('sScore').textContent=S.score;$('sStreak').textContent=S.streak;
+  $('packName').textContent=PACKS[pk].name;
+}
+function show(live){
+  const lk=cur();
+  $('tag').textContent=lk.cat;$('call').innerHTML=`${lk.call}<br><span style="color:var(--mute)">${FM[lk.form].n} · vs ${lk.fn}</span>`;$('q').textContent=lk.q;
+  const isTap=lk.type==='tap';
+  const order=shuffle(lk.opts.map((_,i)=>i));
+  $('opts').innerHTML=order.map((k,n)=>`<button class="opt" data-k="${k}" ${live?'':'disabled'}><kbd>${n+1}</kbd><span></span></button>`).join('');
+  [...$('opts').children].forEach((b,n)=>b.querySelector('span').textContent=lk.opts[order[n]]);
+  $('fb').hidden=true;$('sum').hidden=true;$('opts').hidden=isTap;$('q').hidden=false;
+  $('clock').hidden=!dur;$('bar').style.transform='scaleX(1)';$('clock').classList.remove('low');
+  $('setup').hidden=live;$('quit').hidden=!live&&S.phase!=='fb';
+  draw();stats();
+}
+function start(ids){
+  const n=+$('reps').value,md=$('mode').value;
+  const pool=reps().map((_,i)=>i).filter(i=>md==='mix'||(md==='tap')===(reps()[i].type==='tap'));
+  S={phase:'live',deck:ids||shuffle(pool).slice(0,n),i:0,score:0,streak:0,hits:0,times:[],missed:[]};
+  rep();
+}
+function rep(){S.tapPick=null;const tp=cur().type==='tap';dur=tp?+$('secs').value*1000:0;S.phase='live';show(true);$('quit').hidden=false;$('go').textContent=dur?'Skip':tp?'Tap a defender':'Pick an answer';t0=performance.now();cancelAnimationFrame(raf);if(dur)tick()}
+function tick(){
+  const left=Math.max(0,1-(performance.now()-t0)/dur);
+  $('bar').style.transform=`scaleX(${left})`;$('clock').classList.toggle('low',left<.3);
+  if(left<=0)return answer(-1);raf=requestAnimationFrame(tick);
+}
+function answer(k){
+  if(S.phase!=='live')return;S.phase='fb';cancelAnimationFrame(raf);
+  const lk=cur(),ms=performance.now()-t0,ok=k===0,id=S.deck[S.i],m=miss[pk]||(miss[pk]=[]);
+  [...$('opts').children].forEach(b=>{b.disabled=true;const v=+b.dataset.k;if(v===0)b.classList.add('ok');else if(v===k)b.classList.add('bad')});
+  if(ok){S.hits++;S.streak++;S.score+=100+(dur?Math.round(100*Math.max(0,1-ms/dur)):0)+10*(S.streak-1);S.times.push(ms);miss[pk]=m.filter(x=>x!==id)}
+  else{S.streak=0;S.missed.push(id);if(!m.includes(id))m.push(id)}
+  ls.set('teRT.miss2',miss);
+  const fb=$('fb');fb.hidden=false;fb.className='fb '+(ok?'ok':'bad');
+  fb.innerHTML='<strong></strong><span></span><small></small>';
+  fb.querySelector('strong').textContent=ok?`Correct · ${(ms/1000).toFixed(1)} s`:(k<0?'Too slow':'Wrong');
+  fb.querySelector('span').textContent=lk.why;
+  fb.querySelector('small').textContent=lk.src.startsWith('p.')?`Spring Install 1 · ${lk.src}`:lk.src;
+  if(lk.type==='tap')draw();
+  stats();$('go').textContent=S.i+1>=S.deck.length?'See results':'Next rep';
+  fb.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function next(){S.i++;if(S.i>=S.deck.length)return done();rep();window.scrollTo({top:0})}
+function done(){
+  S.phase='done';cancelAnimationFrame(raf);stats();
+  ['opts','q','clock','fb'].forEach(i=>$(i).hidden=true);$('setup').hidden=false;$('quit').hidden=true;
+  const n=S.deck.length,avg=S.times.length?(S.times.reduce((a,b)=>a+b,0)/S.times.length/1000).toFixed(1)+'s':'–';
+  const sum=$('sum');sum.hidden=false;
+  sum.innerHTML=`<h2>${S.hits}/${n} correct</h2><div class="row"><div class="stat"><b>${S.score}</b><span>Score</span></div><div class="stat"><b>${n?Math.round(100*S.hits/n):0}%</b><span>Accuracy</span></div><div class="stat"><b>${avg}</b><span>Avg time</span></div></div><div id="ml"></div>`;
+  const ml=$('ml');
+  if(S.missed.length){ml.innerHTML='<div class="note">Missed this drill:</div><ul></ul>';
+    const ul=ml.querySelector('ul');S.missed.forEach(id=>{const li=document.createElement('li');li.textContent=`${reps()[id].cat}: ${reps()[id].q}`;ul.appendChild(li)})}
+  else ml.innerHTML='<div class="note">Clean drill. Shorten the clock to push it.</div>';
+  const m=miss[pk]||[];$('go').textContent=m.length?`Rep my misses (${m.length})`:'Run it again';
+  window.scrollTo({top:0});
+}
+fig.addEventListener('click',e=>{const t=e.target.closest('.hit');if(!t||S.phase!=='live')return;const i=+t.dataset.i;S.tapPick=i;answer(i===cur().ti?0:1)});
+$('opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b&&!b.disabled)answer(+b.dataset.k)});
+$('go').onclick=()=>{
+  if(S.phase==='idle')start();
+  else if(S.phase==='live'){if(dur)answer(-1)}
+  else if(S.phase==='fb')next();
+  else{const m=miss[pk]||[];m.length?start(shuffle([...m])):start()}
+};
+$('quit').onclick=()=>{if(S.phase==='live'||S.phase==='fb')done()};
+$('pack').onchange=e=>{pk=e.target.value;S={phase:'idle',deck:[0],i:0,score:0,streak:0,hits:0,times:[],missed:[]};show(false);$('go').textContent='Start drill'};
+$('keyBtn').onclick=()=>{
+  const kl=$('keyList');
+  if(!kl.hidden){kl.hidden=true;$('keyBtn').textContent='See every question and answer';return}
+  const strip=s=>s.replace(/<[^>]+>/g,'');
+  const groups={};reps().forEach(q=>(groups[q.cat]=groups[q.cat]||[]).push(q));
+  kl.innerHTML='';
+  Object.entries(groups).forEach(([cat,qs])=>{
+    const h3=document.createElement('h3');h3.textContent=`${cat} (${qs.length})`;kl.appendChild(h3);
+    qs.forEach(q=>{const d=document.createElement('div');d.className='ki';
+      const ans=q.type==='tap'?`Tap: ${FR[q.front][q.ti][0]}`:q.opts[0];
+      [['cl',`${strip(q.call)} \u00b7 ${FM[q.form].n} vs ${q.fn}`],['qq',q.q],['an',ans],['wy',q.why],['sr',q.src.startsWith('p.')?`Spring Install 1 \u00b7 ${q.src}`:q.src]].forEach(([c,t])=>{const e=document.createElement('div');e.className=c;e.textContent=t;d.appendChild(e)});
+      kl.appendChild(d)})});
+  kl.hidden=false;$('keyBtn').textContent='Hide the answer key';kl.scrollIntoView({behavior:'smooth'});
+};
+$('reps').onchange=()=>{if(S.phase==='idle')stats()};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='SELECT')return;
+  if(S.phase==='live'&&/^[1-4]$/.test(e.key)){const b=$('opts').children[+e.key-1];if(b)answer(+b.dataset.k)}
+  else if(S.phase==='fb'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();next()}
+});
+show(false);
+}
+</script>
+
+</body>
+</html>
