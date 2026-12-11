@@ -79,6 +79,13 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
 .sw.me{background:var(--me);box-shadow:0 0 0 2px #fff}.sw.pt{background:var(--pt)}.sw.df{background:var(--def)}
 .sw.sh{background:linear-gradient(90deg,var(--chalk) 50%,var(--def) 50%)}.sw.hu{background:linear-gradient(90deg,var(--chalk) 42%,var(--def) 42% 58%,var(--chalk) 58%)}
 .go.wide{width:100%;max-width:none;flex:none}
+.flag{background:transparent;border:1px solid var(--line);color:var(--mute);border-radius:8px;padding:6px 10px;font:600 13px Inter,sans-serif;cursor:pointer;margin-top:8px;min-height:36px}
+.flag.on{border-color:var(--alt);color:var(--alt)}
+.flagbox{display:grid;gap:6px;margin-top:8px}
+.flagbox textarea{width:100%;min-height:64px;font:16px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+.flagbox .row{display:flex;gap:8px;flex-wrap:wrap}
+.flaglist{display:grid;gap:8px}
+.flaglist .ki .fn{color:var(--alt);font-size:14px;margin-top:4px}
 .sum h2{font:800 32px/1 "Saira Condensed",sans-serif;margin:0 0 8px}
 .sum .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
 .sum ul{margin:6px 0 0;padding-left:18px;color:var(--mute);font-size:14px}
@@ -143,6 +150,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
       <div class="fb" id="fb" hidden></div>
       <div class="sum" id="sum" hidden></div>
       <div class="keylist" id="keyList" hidden></div>
+      <div class="flaglist" id="flagList" hidden></div>
       <div class="setup" id="setup">
         <label for="pack">Pack<select id="pack"></select></label>
         <label for="mode">Test<select id="mode"><option value="full" selected>Full rep: all four steps</option><option value="formations">Formations</option><option value="plays">Plays and assignments</option><option value="points">Points and ID</option><option value="movement">Movement: live reads and reactions</option><option value="terms">RMU terms and adjusters</option><option value="mix">Mix of everything</option></select></label>
@@ -151,6 +159,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
           <label for="reps">Reps<select id="reps"><option value="10" selected>10</option><option value="20">20</option><option value="999">All</option></select></label>
         </div>
         <button class="ghost" id="keyBtn" type="button">See every question and answer</button>
+        <button class="ghost" id="flagsBtn" type="button">Flagged questions (0)</button>
         <button class="ghost" id="howBtn" type="button">How it works</button>
         <div class="note">Full rep runs one play start to finish: name the formation, give your assignment, find the point, then make the live read. Quiz reps are untimed. Tap reps put the clock on the read: find the defender on the field and tap him. Answers come from the Spring 2026 Install 1 sheets (30/31, 40/41, Vet, Cheeks) and Coach’s reaction rules. The source shows after each rep.</div>
       </div>
@@ -199,7 +208,8 @@ const OL=[['',-4,-.7,0,'LT'],['',-2,-.7,0,'LG'],['C',0,-.7,0,'C'],['',2,-.7,0,'R
 const FM={
  dice:{n:'Dice Lt',p:[...OL,['Y',-6,-.7,1,'Y'],['Z',-14,-1.6],['H',10,-1.6],['X',17,-.7],['Q',0,-1.9],['T',0,-6]]},
  dare:{n:'Dare Rt',p:[...OL,['Y',6,-.7,1,'Y'],['H',-5.3,-1.7],['X',-15,-.7],['Z',17,-1.6],['Q',0,-1.9],['T',0,-6]]},
- trips:{n:'Trips Rt',p:[...OL,['Y',6,-.7,1,'Y'],['X',-16,-.7],['H',10,-1.6],['Z',16,-.7],['Q',0,-1.9],['T',0,-6]]},
+ trips:{n:'Trips Rt',p:[...OL,['Y',6.6,-1.6,1,'Y'],['X',-16,-.7],['H',10.5,-1.6],['Z',16,-.7],['Q',0,-1.9],['T',0,-6]]},
+ trice:{n:'Trice Rt',p:[...OL,['Y',6,-.7,1,'Y'],['X',-16,-.7],['H',10,-1.6],['Z',16,-.7],['Q',0,-1.9],['T',0,-6]]},
  dip:{n:'Dip Lt',p:[...OL,['Y',-7,-1.6,1,'Y'],['Z',-16,-.7],['H',11,-1.6],['X',17,-.7],['Q',0,-5],['T',-2.6,-5]]}
 };
 
@@ -600,7 +610,8 @@ PACKS.i1.reps.push(
 const grp=q=>q.chain!=null?'full':q.cat==='Formation'?'formations':['Terminology','Adjuster'].includes(q.cat)?'terms':(q.type==='tap'||q.cat==='Point')?'points':(q.type==='live'||['Reaction','2nd level','Coverage','LB read'].includes(q.cat))?'movement':'plays';
 const FMQ={dice:['Dice Lt',['Dice Lt','Dice Rt','Dip Lt','Dare Lt'],'Dice Lt: 2x2 with the Y and Z to the left, Y on the ball.'],
  dare:['Dare Rt',['Dare Rt','Dare Lt','Dice Rt','Trips Rt'],'Dare Rt: 2x2 with the Y and Z to the right, H on the wing to the left.'],
- trips:['Trips Rt',['Trips Rt','Trips Lt','Dare Rt','Dip Rt'],'Trips Rt: 3x1 with the Y, H and Z to the right.'],
+ trips:['Trips Rt',['Trips Rt','Trice Rt','Trips Lt','Dip Rt'],'Trips Rt: 3x1 with the Y, H and Z to the right, Y off the ball.'],
+ trice:['Trice Rt',['Trice Rt','Trips Rt','Dice Rt','Trips Lt'],'Trice Rt: 3x1 with the Y, H and Z to the right, Y on the ball.'],
  dip:['Dip Lt',['Dip Lt','Dip Rt','Dice Lt','Trips Lt'],'Dip Lt: 2x2 with the Y and Z to the left, Y off the ball.']};
 const FSRC='Spring Install 1 · formation pages',DECK='TE Install #1 deck · cheat sheet';
 Object.entries(FMQ).forEach(([f,[nm,op,why]])=>PACKS.i1.reps.push({cat:'Formation',form:f,front:'2hi',fn:'2-high',view:'full',hideForm:true,call:'Read the look',q:'What is the formation?',opts:op,why,src:FSRC}));
@@ -758,6 +769,7 @@ function answer(k){
   fb.querySelector('strong').textContent=ok?`Correct · ${(ms/1000).toFixed(1)} s`:(k<0?'Too slow':'Wrong');
   fb.querySelector('span').textContent=ok?lk.why:`${lk.opts.length?`The answer: ${lk.opts[0]}.`:`The answer: the ${FR[lk.front][lk.ti][0]}.`} ${lk.why}`;
   fb.querySelector('small').textContent=lk.src.startsWith('p.')?`Spring Install 1 · ${lk.src}`:lk.src;
+  flagUI(fb,lk);
   if(lk.type==='tap')draw();
   if(lk.type==='live')animate(1,2,lk.kind==='run'?1100:1500,()=>$('fb').scrollIntoView({block:'nearest',behavior:'smooth'}));
   stats();$('go').textContent=S.i+1>=S.deck.length?'See results':'Next rep';
@@ -800,7 +812,7 @@ $('keyBtn').onclick=()=>{
     qs.forEach(q=>{const d=document.createElement('div');d.className='ki';
       const ans=q.opts.length?q.opts[0]:`Tap: ${FR[q.front][q.ti][0]}`;
       [['cl',`${strip(q.call)} \u00b7 ${FM[q.form].n} vs ${q.fn}`],['qq',q.q],['an',ans],['wy',q.why],['sr',q.src.startsWith('p.')?`Spring Install 1 \u00b7 ${q.src}`:q.src]].forEach(([c,t])=>{const e=document.createElement('div');e.className=c;e.textContent=t;d.appendChild(e)});
-      kl.appendChild(d)})});
+      flagUI(d,q);kl.appendChild(d)})});
   kl.hidden=false;$('keyBtn').textContent='Hide the answer key';kl.scrollIntoView({behavior:'smooth'});
 };
 $('reps').onchange=()=>{if(S.phase==='idle')stats()};
@@ -809,6 +821,49 @@ document.addEventListener('keydown',e=>{
   if(S.phase==='live'&&!$('opts').hidden&&/^[1-4]$/.test(e.key)){const b=$('opts').children[+e.key-1];if(b)answer(+b.dataset.k)}
   else if(S.phase==='fb'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();next()}
 });
+// ===== FLAGS: mark a question that looks wrong. Saved on this phone, and in the shared list when signed in to Claude.
+const FLAG_TO='aeschbacher@rmu.edu';
+let flags=ls.get('teRT.flags',{}),fdb=null;
+const fkey=q=>{const s=(q.call+'|'+q.q).replace(/<[^>]+>/g,'');let x=5381;for(let i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))|0;return 'f'+(x>>>0).toString(16)};
+const fans=q=>q.opts&&q.opts.length?q.opts[0]:(q.ti!=null?`Tap: ${FR[q.front][q.ti][0]}`:'');
+function fcount(){$('flagsBtn').textContent=`Flagged questions (${Object.keys(flags).length})`}
+function saveFlag(q,note){
+  const k=fkey(q),rec={call:q.call.replace(/<[^>]+>/g,''),q:q.q,answer:fans(q),src:q.src,note:String(note||'').slice(0,500),at:Date.now()};
+  flags[k]=rec;ls.set('teRT.flags',flags);fcount();
+  if(fdb){try{fdb.doc('flags/'+k).set(rec).catch(()=>{})}catch(e){}}
+}
+function unflag(k){delete flags[k];ls.set('teRT.flags',flags);fcount();if(fdb){try{fdb.doc('flags/'+k).delete().catch(()=>{})}catch(e){}}}
+function flagUI(host,q){
+  const k=fkey(q),b=document.createElement('button');b.type='button';b.className='flag'+(flags[k]?' on':'');
+  b.textContent=flags[k]?'Flagged. Tap to edit':'Flag: this looks wrong';host.appendChild(b);
+  b.onclick=()=>{
+    if(host.querySelector('.flagbox'))return;
+    const box=document.createElement('div');box.className='flagbox';
+    box.innerHTML='<textarea placeholder="What looks wrong? (optional)"></textarea><div class="row"><button type="button" class="flag on">Save flag</button><button type="button" class="flag">Cancel</button>'+(flags[k]?'<button type="button" class="flag">Remove flag</button>':'')+'</div>';
+    const ta=box.querySelector('textarea');ta.value=flags[k]?flags[k].note:'';
+    const bs=box.querySelectorAll('button');
+    bs[0].onclick=()=>{saveFlag(q,ta.value);box.remove();b.className='flag on';b.textContent='Flagged. Tap to edit'};
+    bs[1].onclick=()=>box.remove();
+    if(bs[2])bs[2].onclick=()=>{unflag(k);box.remove();b.className='flag';b.textContent='Flag: this looks wrong'};
+    host.appendChild(box);ta.focus();
+  };
+}
+$('flagsBtn').onclick=()=>{
+  const fl=$('flagList');if(!fl.hidden){fl.hidden=true;return}
+  fl.innerHTML='';const ks=Object.keys(flags);
+  if(!ks.length){fl.innerHTML='<div class="note">Nothing flagged yet. After any rep, or in the answer key, tap “Flag: this looks wrong”.</div>';fl.hidden=false;return}
+  const body=ks.map((k,i)=>{const f=flags[k];return `${i+1}. ${f.call}\n   Q: ${f.q}\n   Game says: ${f.answer}\n   Note: ${f.note||'-'}`}).join('\n\n');
+  const send=document.createElement('a');send.className='flag on';send.style.display='inline-block';send.style.textDecoration='none';
+  send.href=`mailto:${FLAG_TO}?subject=${encodeURIComponent('Blue Collar: flagged questions')}&body=${encodeURIComponent(body)}`;
+  send.textContent=`Email these to Coach (${FLAG_TO})`;fl.appendChild(send);
+  ks.forEach(k=>{const f=flags[k],d=document.createElement('div');d.className='ki';
+    [['cl',f.call],['qq',f.q],['an','Game says: '+f.answer],['fn',f.note?'Note: '+f.note:'No note']].forEach(([c,t])=>{const e=document.createElement('div');e.className=c;e.textContent=t;d.appendChild(e)});
+    const rm=document.createElement('button');rm.type='button';rm.className='flag';rm.textContent='Remove flag';rm.onclick=()=>{unflag(k);d.remove()};d.appendChild(rm);fl.appendChild(d)});
+  fl.hidden=false;fl.scrollIntoView({behavior:'smooth'});
+};
+fcount();
+(async()=>{try{if(window.claude&&window.claude.use){const d=await window.claude.use('db');if(d){fdb=d;Object.entries(flags).forEach(([k,rec])=>{try{d.doc('flags/'+k).set(rec).catch(()=>{})}catch(e){}})}}}catch(e){}})();
+
 show(false);
 const intro=v=>{$('intro').hidden=!v;document.querySelector('main.game').hidden=v;document.querySelector('.bar').hidden=v;document.querySelector('.stats').hidden=v;window.scrollTo({top:0})};
 intro(!ls.get('teRT.seen',false));
