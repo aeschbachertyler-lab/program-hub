@@ -817,7 +817,7 @@ $('keyBtn').onclick=()=>{
 };
 $('reps').onchange=()=>{if(S.phase==='idle')stats()};
 document.addEventListener('keydown',e=>{
-  if(e.target.tagName==='SELECT')return;
+  if(['SELECT','TEXTAREA','INPUT'].includes(e.target.tagName))return;
   if(S.phase==='live'&&!$('opts').hidden&&/^[1-4]$/.test(e.key)){const b=$('opts').children[+e.key-1];if(b)answer(+b.dataset.k)}
   else if(S.phase==='fb'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();next()}
 });
