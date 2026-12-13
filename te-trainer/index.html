@@ -730,7 +730,7 @@ function stats(){
 }
 function show(live){
   const lk=cur();document.querySelector('.board').hidden=!!lk.noField;
-  $('tag').textContent=lk.cat;$('meKey').textContent=lk.me||'Y';$('call').innerHTML=lk.hideForm?lk.call:`${lk.call}<br><span style="color:var(--mute)">${FM[lk.form].n} · vs ${lk.fn}</span>`;$('q').textContent=lk.type==='live'?lk.pre:lk.q;
+  $('tag').textContent=lk.cat;$('meKey').textContent=lk.me||'Y';$('call').innerHTML=(lk.hideForm||lk.noField)?lk.call:`${lk.call}<br><span style="color:var(--mute)">${FM[lk.form].n} · vs ${lk.fn}</span>`;$('q').textContent=lk.type==='live'?lk.pre:lk.q;
   const isTap=lk.type==='tap',isLive=lk.type==='live';
   const order=shuffle(lk.opts.map((_,i)=>i));
   $('opts').innerHTML=order.map((k,n)=>`<button class="opt" data-k="${k}" ${live?'':'disabled'}><kbd>${n+1}</kbd><span></span></button>`).join('');
