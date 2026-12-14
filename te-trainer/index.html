@@ -243,7 +243,7 @@ const PACKS={i1:{name:'Install 1 + Fall Camp',reps:[
  Q('Reaction','dare','o9s40','Over 9 Stack (heavy box)','Under Dare Rt <b>40</b> · TIE call','TIE call. The end crosses your face and the +1 fills outside in your D gap. Who do you block?',
   ['The +1, he is in your D gap','The end, he crossed your face','Climb past both to the safety','Double the end with the tackle'],'The end goes to the tackle. You own the D gap, so the +1 in it is yours.','Coach’s rule'),
  Q('2nd level','dare','ug40','Under G','Under Dare Rt <b>40</b> · climbing to the +1','You climb to the +1 and he plays you inside-out. Aiming point and finish?',
-  ['Inside number, drive him out','Outside number, wall him inside','Middle of numbers, stalemate','Near shoulder, cut him'],'Vs an inside-out backer: aim at his inside number and drive him out.','Coach’s rule'),
+  ['Inside number, drive him out, or wash him past the play','Outside number, wall him inside','Middle of numbers, stalemate','Near shoulder, cut him'],'Vs an inside-out backer: aim at his inside number and drive him out. Coach: washing him past the play works too.','Coach’s rule'),
  Q('2nd level','dare','og40','Over G','Under Dare Rt <b>40</b> · climbing to the +1','The +1 plays you outside-in, fast over the top to the D gap. Aiming point?',
   ['Still his inside number','Switch to his outside number','Cut him at the knees','Let him go, climb to the safety'],'Even vs outside-in, you still want his inside number to protect A gap to A gap.','Coach’s rule'),
  Q('2nd level','dare','og40','Over G','Under Dare Rt <b>40</b> · climbing to the +1','He beats you over the top and you can’t get his inside number. Your answer?',
@@ -345,6 +345,7 @@ const PACKS={i1:{name:'Install 1 + Fall Camp',reps:[
 {const FN={o30:['Over','p. 5'],og30:['Over G','p. 6'],o9b30:['Over 9 w/ PS blitz','p. 6'],u30:['Under','p. 6'],ug30:['Under G','p. 6'],ok330:['Okie (only 3 PS)','p. 6'],bear30:['Bear','p. 6'],okie30:['Okie','p. 6'],
   o40:['Over','p. 7'],og40:['Over G','p. 8'],u40:['Under','p. 8'],ug40:['Under G','p. 8'],ok40:['Okie (not 5 PS)','p. 8'],bc40:['Bear Choke','p. 8']};
  Object.entries(FN).forEach(([k,[fn,src]])=>{const ti=FR[k].findIndex(d=>d[3]==='p');if(ti<0)return;const t=k.endsWith('30');
+  if(k==='ok40'){PACKS.i1.reps.push(Q('Point','dare','ok40',fn,'Under Dare Rt <b>40</b>','40 vs Okie. How do you set the point?',['Point the M, or call Base Base with a BOX call','Point the W','Point the JJ','Point the S'],'The install card points the M. Coach: this could also be Base Base with a BOX call.','Coach’s note · '+src));return}
   PACKS.i1.reps.push({type:'tap',cat:'Tap: the point',form:t?'dice':'dare',front:k,fn,call:t?'Under Dice Lt <b>30</b>':'Under Dare Rt <b>40</b>',q:'Tap the point.',opts:[],ti,why:`${t?'30':'40'} vs ${fn}: the point is the ${FR[k][ti][0]}.`,src})});
  Object.entries(FN).forEach(([k,[fn]])=>{const fr=FR[k],pi=fr.findIndex(d=>d[3]==='p');if(pi<0)return;const t=k.endsWith('30');
   const bk=fr.map((d,i)=>[d,i]).filter(([d])=>!d[5]&&d[2]>=2.5&&d[2]<=7&&d[0]!=='B'&&d[0]!=='C').sort((a,b)=>a[0][1]-b[0][1]);
@@ -444,8 +445,8 @@ const LIVE=[
  // ---- Run: the second level
  {kind:'run',cat:'Live: the +1',form:'dare',front:'o40',fn:'Over',call:'Under Dare Rt <b>40</b> · climbing to the +1',
   pre:'TOE call. The end will cross your face and you climb to the +1. Tap Snap and watch how he plays you.',q:'He’s playing you inside-out. Aiming point and finish?',
-  opts:['Inside number, drive him out','Outside number, wall him inside','Wash him past the play','Cut him'],
-  why:'Vs an inside-out backer, take his inside number and drive him out. You’re protecting A gap to A gap.',
+  opts:['Inside number, drive him out, or wash him past the play','Outside number, wall him inside','Middle of numbers, stalemate','Cut him'],
+  why:'Vs an inside-out backer, take his inside number and drive him out. Coach: you could really wash him past the play too. You’re protecting A gap to A gap.',
   d:{EE:[[[-1.4,-.5]]],S:[[[-1.7,-1.6]],[[.6,-1.8]]],M:[[[.6,-.9]]],W:[[[1,-.6]]],F:[[[1,-.4]]]},
   o:{Y:[[[.9,2.3]],[[1.9,3.7]]]}},
  {kind:'run',cat:'Live: the +1',form:'dare',front:'o40',fn:'Over',call:'Under Dare Rt <b>40</b> · climbing to the +1',
@@ -676,7 +677,7 @@ FR.o30n=FR.o30.map(d=>d[3]==='p'?[d[0],d[1],d[2],'',...d.slice(4)]:d);
  A('Under Dip Lt <b>31</b> Wham','Wham back technique: which shoulder and hat placement?',['Same foot, same shoulder, inside hat placement','Opposite foot, outside hat placement','Hands only, no hat','Cut him'],'30/31 WHAM coaching points: aim point toe line of the OL; same foot, same shoulder; inside hat placement.',F(2,9));
  A('Dice Lt <b>130</b> · Tight Zone Read','You are the backside TE on 130/131. What is your assignment?',['1st alley defender: arc, block nose up to his outside number','“Zone” BS C gap','Kick out the end man on the line','Seal hinge'],'130/131 backside TE: 1st alley defender. Arc to him, block nose up to the outside number. You are blocking for the QB keep.',F(2,11));
  A('Trips Rt <b>48</b> · Stretch Wall & Option','You are the playside TE on 48/49. What is your assignment?',['“C” gap to the point','“D” gap to the S','Leave the C gap defender for the pitch key','Kick out the end'],'48/49 playside TE: C gap to the point.',F(8,3));
- A('Trips Rt <b>48</b>','Playside TE on 48. You are covered. What do you do?',['“TOE” call, to the point with outside footwork','“GIT” call, climb inside','Leave him for the pitch','Base him and stay on'],'48/49 playside TE, covered: “TOE” to the point, outside footwork.',F(8,3));
+ A('Trips Rt <b>48</b>','Playside TE on 48. You are covered. What do you do?',['“TIE” call, to the point','“TOE” call, to the point','Leave him for the pitch','Base him and stay on'],'Covered on 48: TIE to the point. Coach: TOE would take us out. (The install sheet reads TOE; Coach corrected it.)','Coach’s correction · '+F(8,3));
  A('Trips Rt <b>48</b>','Playside TE on 48 vs a 9 technique. What do you do?',['Make the “9” call, dip and rip to the point','“TOE” call, outside footwork','Reach the 9 technique','Arc to the S'],'48/49 playside TE vs a 9 tech: “9” call, dip and rip to the point.',F(8,3));
  A('Trips Rt <b>48</b>','On 48 you see a 9 technique plus a blitz outside. What call are you ready to make?',['“GANG”: the blitzer becomes the pitch key','“TOE”','“BOX IT”','“FIRE”'],'48/49 coaching point: be ready to make the GANG call vs a 9 + blitz outside (blitzer = pitch key).',F(8,3));
  A('Under Dice Lt <b>49</b>','You are the backside TE on 48/49. What is your assignment?',['“−C” gap to the BS LB','“Zone” BS C gap','Seal hinge','1st alley defender'],'48/49 backside TE: −C gap to the BS LB.',F(8,3));
@@ -782,7 +783,7 @@ FR.o30n=FR.o30.map(d=>d[3]==='p'?[d[0],d[1],d[2],'',...d.slice(4)]:d);
  TP('dice','o30','Over','Under Dice Lt <b>34</b> · backside Y','Backside Y on 34. Tap who you block.','AA','He’s in your C gap. Versus a C gap player, lead PS number on him.',F(3,7));
  TP('dice','u30','Under','Under Dice Lt <b>34</b> · backside Y','Backside Y on 34. Tap who you block.','AA','The AA is in your C gap. Versus a C gap player, lead PS number on him.',F(3,7));
  TP('dice','og30','Over G','Under Dice Lt <b>34</b> · backside Y','Backside Y on 34. Your C gap is open. Tap who you check step to.','$','Open C gap: check step to the −2. The point is the M, so the −1 is the W and the −2 is the $.',F(3,7));
- TP('trips','o40','Over','Trips Rt <b>48</b> · playside Y','Playside Y on 48. You are covered. Make the TOE call. Tap who you work to.','M','Covered: “TOE” to the point, outside footwork. The point is the M.',F(8,3));
+ TP('trips','o40','Over','Trips Rt <b>48</b> · playside Y','Playside Y on 48. You are covered. Make the TIE call. Tap who you work to.','M','Covered: TIE to the point. The point is the M.','Coach’s correction · '+F(8,3));
  TP('dip','o30n','Over','Pistol Dip Lt <b>11</b> · Y off the ball','Playside Y on 11, off the ball. Tap who you kick out.','AA','Off: kick out the C gap defender through his inside number.',F(6,4));
  TP('dare','o40','Over','Under Dare Rt <b>12</b> · Heat · playside Y','Playside Y on 12 HEAT. Tap who you block.','EE','1st man outside the OT. He’s head up to inside on you: inside 90, base.',F(5,11));
  // --- live: pieces move, you read (defender movement follows the install cards)
@@ -797,8 +798,8 @@ FR.o30n=FR.o30.map(d=>d[3]==='p'?[d[0],d[1],d[2],'',...d.slice(4)]:d);
  LV({kind:'run',cat:'Live: backside 34',form:'dice',front:'u30',fn:'Under',call:'Under Dice Lt <b>34</b> · backside Y',src:F(3,7),pre:P34,q:'Tap who you block.',tgt:'AA',
   why:'The AA on the tackle’s outside shoulder is in your C gap. Versus a C gap player, lead PS number on him.',
   d:{AA:[[[-.2,-.5]]],W:[[[1.2,-.4]]],M:[[[1.2,-.5]]]},o:{Y:[[[.5,.4]],[[1,.9]]]}});
- LV({kind:'run',cat:'Live: 48 playside',form:'trips',front:'o40',fn:'Over',call:'Trips Rt <b>48</b> · TOE call',src:F(8,3),pre:'You’re the playside Y on 48 and you’re covered. Tap Snap. The play stops after the first steps.',q:'You made the TOE call. Tap who you work to.',tgt:'M',
-  why:'Covered on 48: “TOE” to the point with outside footwork. The PST takes the end, you’re on the point, the M.',
+ LV({kind:'run',cat:'Live: 48 playside',form:'trips',front:'o40',fn:'Over',call:'Trips Rt <b>48</b> · TIE call',src:'Coach’s correction · '+F(8,3),pre:'You’re the playside Y on 48 and you’re covered. Tap Snap. The play stops after the first steps.',q:'You made the TIE call. Tap who you work to.',tgt:'M',
+  why:'Covered on 48: TIE to the point. The PST takes the end, you’re on the point, the M. Coach: TOE would take us out.',
   d:{EE:[[[.6,-.4]]],M:[[[1.6,-.4]]],W:[[[1.6,-.4]]],S:[[[1,-.5]]]},o:{Y:[[[.9,.6]],[[-1.6,3.2]]]}});
  LV({kind:'run',cat:'Live: power kickout',form:'dip',front:'o30n',fn:'Over',call:'Pistol Dip Lt <b>11</b> · Y off the ball',src:F(6,4),pre:'You’re the playside Y on 11, off the ball. Tap Snap. The play stops after the first steps.',q:'Tap who you kick out.',tgt:'AA',
   why:'Off the ball on 10/11: step through the inside hip of the PST and kick out the C gap defender through his inside number.',
@@ -1010,7 +1011,7 @@ document.addEventListener('keydown',e=>{
 // ===== FLAGS: mark a question that looks wrong. Saved on this phone, and in the shared list when signed in to Claude.
 const FLAG_TO='aeschbacher@rmu.edu';
 let flags=ls.get('teRT.flags',{}),fdb=null;
-const fkey=q=>{const s=(q.call+'|'+q.q).replace(/<[^>]+>/g,'');let x=5381;for(let i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))|0;return 'f'+(x>>>0).toString(16)};
+const fkey=q=>{const s=(q.call+'|'+q.q+'|'+(q.front||'')+(q.mir?'|m':'')).replace(/<[^>]+>/g,'');let x=5381;for(let i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))|0;return 'f'+(x>>>0).toString(16)};
 const fans=q=>q.opts&&q.opts.length?q.opts[0]:(q.ti!=null?`Tap: ${FR[q.front][q.ti][0]}`:'');
 function fcount(){$('flagsBtn').textContent=`Flagged questions (${Object.keys(flags).length})`}
 function saveFlag(q,note){
