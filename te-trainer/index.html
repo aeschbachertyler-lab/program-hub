@@ -165,6 +165,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
       <div class="flaglist" id="flagList" hidden></div>
       <div class="setup" id="setup">
         <label for="pack">Pack<select id="pack"></select></label>
+        <label for="side">Run or pass<select id="side"><option value="all" selected>Run and pass</option><option value="run">Run game</option><option value="pass">Pass game</option><option value="other">Terms, formations, ID</option></select></label>
         <label for="mode">Test<select id="mode"><option value="full" selected>Full rep: all four steps</option><option value="formations">Formations</option><option value="plays">Plays and assignments</option><option value="points">Points and ID</option><option value="live">Movement only: pieces move, you read</option><option value="movement">Movement: live reads and reactions</option><option value="terms">RMU terms and adjusters</option><option value="mix">Mix of everything</option></select></label>
         <div class="row2">
           <label for="secs">Tap-rep clock<select id="secs"><option value="10">10 sec</option><option value="8" selected>8 sec</option><option value="5">5 sec</option><option value="3">3 sec</option><option value="0">No clock</option></select></label>
@@ -859,8 +860,39 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 let pk='i1',S={phase:'idle',deck:[0],i:0,score:0,streak:0,hits:0,times:[],missed:[]};
 let miss=ls.get('teRT.miss2',{}),t0=0,raf=0,dur=5000;
-const reps=()=>PACKS[pk].reps, cur=()=>reps()[S.deck[S.i]??0];
-$('pack').innerHTML=Object.entries(PACKS).map(([k,p])=>`<option value="${k}">${p.name} · ${p.reps.filter(q=>q.chain==null).length} reps</option>`).join('');
+// ===== PACKS BY INSTALL + RUN/PASS. Every rep is tagged with the install it came from and whether it is run game, pass game or other.
+let side='all';
+{const ALL=PACKS.i1.reps,src=q=>String(q.src||'');
+ const pkOf=q=>{const s=src(q),m=s.match(/Fall Camp Practice (\d+)/);
+  if(m)return 'fc'+m[1];
+  if(/Coach: 34 and 32/.test(s))return /\b3[23]\b/.test(String(q.call).replace(/<[^>]+>/g,''))?'fc7':'fc3';
+  if(/Install 1 Basics/.test(s))return 'fcb';
+  if(/Pass Game Master/.test(s))return 'pgm';
+  if(/Defensive ID/.test(s))return 'did';
+  if(/Coach’s terms/.test(s))return 'terms';
+  return 'sp1'};
+ const RUNX=/\b(1[0-5]|2[0-5]|3[0-5]|4[0-9]|13[01])\b|Wham|Heat|Plow|Rake|Oklahoma|Oregon|Power|Counter|Mid Zone|Run tag|run game|30s|20s/i;
+ const PASSX=/\b(Vet|Yacht|Cheeks|Smash|Gotti|Blimp|Cloke|Tupac|Nude|Thumbs|bender|seam|Spacing|Snag|Spot|Stick|Stoke|Stitches|Flounder|Dolphin|Bass|Drive|Crush|Boat|Buoy|Viking|Viper|Hangloose|protection|Pass adjustment|Scramble|sprint out|50s|60s|70s|80s|90s|5[0-9]|6[0-9]|7[0-9]|9[67])\b/i;
+ const sideOf=q=>{if(q.kind)return q.kind==='pass'?'pass':'run';const t=[q.call,q.q,q.cat,q.pre].join(' ').replace(/<[^>]+>/g,'');
+  if(/Pass Game Master/.test(src(q))||/^(Pass game|Protection|Coverage|LB read)$/.test(q.cat))return 'pass';
+  if(q.cat==='Terminology'){const t2=String(q.q||'');if(PASSX.test(t2))return 'pass';if(RUNX.test(t2)||/combo|smack|echo/i.test(t2))return 'run';return 'other'}
+  if(/^(Formation|Adjuster|Personnel)/.test(q.cat||''))return 'other';
+  if(PASSX.test(t))return 'pass';if(RUNX.test(t))return 'run';
+  if(/^(Tap: |Combo call|Front call|2nd level|Technique|Reaction|Point|Live)/.test(q.cat||''))return 'run';
+  return 'other'};
+ ALL.forEach(q=>{q.pack=pkOf(q);q.side=sideOf(q)});
+ const ch={};ALL.forEach(q=>{if(q.chain!=null&&q.step===4)ch[q.chain]=q});ALL.forEach(q=>{if(q.chain!=null&&ch[q.chain]){q.side=ch[q.chain].side;q.pack=ch[q.chain].pack}});
+ PACKS.i1.name='Everything';
+ [['sp1','Spring Install 1'],['fcb','Fall Camp Install 1: Basics'],...[2,3,4,5,6,7,8,11,13,15,16].map(n=>['fc'+n,'Fall Camp Practice '+n]),['pgm','Pass Game Master'],['did','Defensive ID'],['terms','Coach’s terms']]
+  .forEach(([k,name])=>{const r=ALL.filter(q=>q.pack===k);if(r.length)PACKS[k]={name,reps:r}});}
+const RC={},reps=()=>RC[pk+side]||(RC[pk+side]=side==='all'?PACKS[pk].reps:PACKS[pk].reps.filter(q=>q.side===side)), cur=()=>reps()[S.deck[S.i]??0];
+const MK=()=>pk+'|'+side;
+const modeOk=(q,md)=>{if(md==='live')return q.type==='live'&&q.chain==null;const g=grp(q);return g!=='full'&&(md==='mix'||md===g)};
+function refreshModes(){const R=reps(),ms=$('mode');let first=null;
+  [...ms.options].forEach(o=>{const n=o.value==='full'?new Set(R.filter(q=>q.chain!=null).map(q=>q.chain)).size:R.filter(q=>modeOk(q,o.value)).length;o.hidden=o.disabled=!n;if(n&&!first)first=o.value});
+  if(ms.selectedOptions[0]&&ms.selectedOptions[0].disabled)ms.value=ms.querySelector('option[value="mix"]:not([disabled])')?'mix':first;}
+function packList(){$('pack').innerHTML=Object.entries(PACKS).map(([k,p])=>{const n=(side==='all'?p.reps:p.reps.filter(q=>q.side===side)).filter(q=>q.chain==null).length;return `<option value="${k}"${n?'':' disabled'}>${p.name} · ${n} reps</option>`}).join('');$('pack').value=pk}
+packList();
 
 const fig=$('fig');
 // little football player, drawn around (0,0): helmet, jersey with the label, legs, shadow
@@ -925,7 +957,7 @@ const ro=new ResizeObserver(draw);ro.observe(fig);
 function stats(){
   const tot=S.phase==='idle'?Math.min(+$('reps').value,reps().length):S.deck.length;
   $('sRep').textContent=`${Math.min(S.i+1,tot)}/${tot}`;$('sScore').textContent=S.score;$('sStreak').textContent=S.streak;
-  $('packName').textContent=PACKS[pk].name;
+  $('packName').textContent=PACKS[pk].name+(side==='all'?'':' · '+{run:'Run game',pass:'Pass game',other:'Terms'}[side]);
 }
 function show(live){
   const lk=cur();document.querySelector('.board').hidden=!!lk.noField;
@@ -946,7 +978,8 @@ function start(ids){
   else if(md==='full'){
     const ks=shuffle([...new Set(reps().filter(q=>q.chain!=null).map(q=>q.chain))]).slice(0,n>=999?99:Math.max(1,Math.round(n/4)));
     deck=[];ks.forEach(k=>reps().map((q,i)=>[q,i]).filter(([q])=>q.chain===k).sort((a,b)=>a[0].step-b[0].step).forEach(([,i])=>deck.push(i)));
-  }else deck=shuffle(reps().map((_,i)=>i).filter(i=>{const g=grp(reps()[i]);const q=reps()[i];if(md==='live')return q.type==='live'&&q.chain==null;return g!=='full'&&(md==='mix'||md===g)})).slice(0,n);
+  }else deck=shuffle(reps().map((_,i)=>i).filter(i=>modeOk(reps()[i],md))).slice(0,n);
+  if(!deck.length)deck=shuffle(reps().map((_,i)=>i).filter(i=>reps()[i].chain==null)).slice(0,n);
   S={phase:'live',deck,i:0,score:0,streak:0,hits:0,times:[],missed:[],test:ids?'Missed reps':($('mode').options[$('mode').selectedIndex]||{text:''}).text.split(':')[0]};
   rep();
 }
@@ -958,9 +991,9 @@ function tick(){
 }
 function answer(k){
   if(S.phase!=='live')return;S.phase='fb';cancelAnimationFrame(raf);
-  const lk=cur(),ms=performance.now()-t0,ok=k===0,id=S.deck[S.i],m=miss[pk]||(miss[pk]=[]);
+  const lk=cur(),ms=performance.now()-t0,ok=k===0,id=S.deck[S.i],m=miss[MK()]||(miss[MK()]=[]);
   [...$('opts').children].forEach(b=>{b.disabled=true;const v=+b.dataset.k;if(v===0)b.classList.add('ok');else if(v===k)b.classList.add('bad')});
-  if(ok){S.hits++;S.streak++;S.score+=100+(dur?Math.round(100*Math.max(0,1-ms/dur)):0)+10*(S.streak-1);S.times.push(ms);miss[pk]=m.filter(x=>x!==id)}
+  if(ok){S.hits++;S.streak++;S.score+=100+(dur?Math.round(100*Math.max(0,1-ms/dur)):0)+10*(S.streak-1);S.times.push(ms);miss[MK()]=m.filter(x=>x!==id)}
   else{S.streak=0;S.missed.push(id);if(!m.includes(id))m.push(id)}
   ls.set('teRT.miss2',miss);
   try{logRep(lk,k,ok,ms)}catch(e){}
@@ -988,7 +1021,7 @@ function done(){
   if(S.missed.length){ml.innerHTML='<div class="note">Missed this drill:</div><ul></ul>';
     const ul=ml.querySelector('ul');S.missed.forEach(id=>{const li=document.createElement('li');li.textContent=`${reps()[id].cat}: ${reps()[id].q}`;ul.appendChild(li)})}
   else ml.innerHTML='<div class="note">Clean drill. Shorten the clock to push it.</div>';
-  const m=miss[pk]||[];$('go').textContent=m.length?`Rep my misses (${m.length})`:'Clock in again';
+  const m=miss[MK()]||[];$('go').textContent=m.length?`Rep my misses (${m.length})`:'Clock in again';
   window.scrollTo({top:0});
 }
 fig.addEventListener('click',e=>{const t=e.target.closest('.hit');if(!t||S.phase!=='live')return;const i=+t.dataset.i;S.tapPick=i;answer(i===cur().ti?0:1)});
@@ -997,10 +1030,12 @@ $('go').onclick=()=>{
   if(S.phase==='idle')start();
   else if(S.phase==='live'){if(cur().type==='live'){if(S.sub==='pre')snap()}else if(dur)answer(-1)}
   else if(S.phase==='fb')next();
-  else{const m=miss[pk]||[];m.length?start(shuffle([...m])):start()}
+  else{const m=miss[MK()]||[];m.length?start(shuffle([...m])):start()}
 };
 $('quit').onclick=()=>{if(S.phase==='live'||S.phase==='fb')done()};
-$('pack').onchange=e=>{pk=e.target.value;S={phase:'idle',deck:[0],i:0,score:0,streak:0,hits:0,times:[],missed:[]};show(false);$('go').textContent='Clock in'};
+$('pack').onchange=e=>{pk=e.target.value;S={phase:'idle',deck:[0],i:0,score:0,streak:0,hits:0,times:[],missed:[]};refreshModes();show(false);$('go').textContent='Clock in'};
+$('side').onchange=e=>{side=e.target.value;packList();if($('pack').selectedOptions[0]&&$('pack').selectedOptions[0].disabled){pk='i1';$('pack').value='i1'}S={phase:'idle',deck:[0],i:0,score:0,streak:0,hits:0,times:[],missed:[]};refreshModes();show(false);$('go').textContent='Clock in'};
+refreshModes();
 $('keyBtn').onclick=()=>{
   const kl=$('keyList');
   if(!kl.hidden){kl.hidden=true;$('keyBtn').textContent='See every question and answer';return}
