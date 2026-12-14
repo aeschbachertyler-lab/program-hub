@@ -76,6 +76,11 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
 .who .names button:active{transform:scale(.98)}
 .me{border:0;background:none;color:inherit;font:600 12px Inter,sans-serif;opacity:.8;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .savenote{font-size:13px;opacity:.75;margin-top:6px}
+.board:has(.replay:not([hidden])) .tag,.board:has(.replay:not([hidden])) .key{bottom:69px}
+.replay{height:61px;background:#0a1530;display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line)}
+.replay button{flex:none;min-height:40px;padding:0 14px;border-radius:10px;border:0;background:var(--acc);color:#fff;font:700 14px Inter,sans-serif;cursor:pointer}
+.replay input{flex:1;min-width:0;accent-color:var(--acc);height:28px}
+.replay span{flex:none;width:52px;font-size:12px;opacity:.8;text-align:right}
 .prog{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px;font-size:14px}
 .prog b{font-size:16px}
 .prog .pb{height:8px;border-radius:6px;background:color-mix(in srgb,var(--ink) 14%,transparent);overflow:hidden}
@@ -158,6 +163,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
       <div class="fig" id="fig"></div>
       <div class="tag" id="tag">Run</div>
       <div class="key"><span><i style="background:var(--pt)"></i><i style="background:var(--alt);margin-left:-2px"></i>Point</span><span><i style="background:var(--me);box-shadow:0 0 0 2px #fff"></i><b id="meKey" style="font-weight:600">Y</b></span></div>
+      <div class="replay" id="replay" hidden><button type="button" id="rpPlay">▶ Play</button><input type="range" id="rpSlide" min="0" max="200" value="200" aria-label="Scrub the play"><span id="rpLbl">End</span></div>
     </section>
     <section class="panel">
       <div class="call" id="call"></div>
@@ -393,7 +399,7 @@ function pdir(lk){const m=(lk.call||'').replace(/<[^>]+>/g,'').match(/\b(\d{1,3}
 function dRun(lk,l,d){let sp=(lk.d&&lk.d[l])||(d[5]?[[[0,-.7]]]:null);if(!sp||!d[5]||d[5]==='Y'||sp[1])return sp;const e=sp[0][sp[0].length-1]||[0,0],dr=pdir(lk);return[sp[0],[[e[0]+dr*.45,e[1]+.75]]]}
 function oSpec(lk,l,key){
   if(lk.o&&lk.o[l]){const sp=lk.o[l];
-    if(lk.kind==='run'&&lk.tgt&&l===(lk.me||'Y')){const fr=FR[lk.front]||[],dv=fr.find(d=>d[0]===lk.tgt),me=(FM[lk.form].p||[]).find(q=>q[0]===l);
+    if(lk.kind==='run'&&lk.tgt&&l===(lk.me||'Y')){const fr=FR[lk.front]||[],dv=wrongFor(lk)?fr[S.wrong.pick]:fr.find(d=>d[0]===lk.tgt),me=(FM[lk.form].p||[]).find(q=>q[0]===l);
       if(dv&&me){const b=lpos(dSpec(lk,dv[0],dv),dv[1],dv[2],2);return[sp[0],[[b[0]-me[1],b[1]-.55-me[2]]]]}}
     return sp}
   const run=lk.kind==='run';
@@ -402,7 +408,7 @@ function oSpec(lk,l,key){
     const dr=pdir(lk);return[[[dr*.35,.8]],[[dr*.9,2.3]]]}
   if(key&&key!=='Y')return[[[0,run?.5:-.6]]];
   if(l==='Q')return run?[[[.4,-1.2]]]:[[[0,-4.5]]];
-  if(l==='T')return run?[[[1.5,2.5]],[[2.5,4.5]]]:[[[-1.5,1]]];
+  if(l==='T'){const dr=pdir(lk);return run?[[[1.5*dr,2.5]],[[2.5*dr,4.5]]]:[[[-1.5,1]]]}
   if(['X','Z','H'].includes(l))return run?[[[0,1.5]]]:[[[0,6]],[[0,12]]];
   return null;
 }
@@ -428,7 +434,12 @@ function fits(lk){
   free.forEach(f=>{const o=f[3];out[f[0]]=f[4]?[f[4][0],[[f[1]-o[1]+dr*1.5,f[2]-o[2]-.5]]]:[[[dr*.6,-.4]],[[dr*2.5,-Math.max(0,o[2]-4)*.5]]]});
   FITC.set(lk,out);return out;
 }
-function dSpec(lk,l,d){if(lk.kind==='run'&&d[5]&&d[5]!=='Y')return dRun(lk,l,d);if(lk.kind==='run'){const f=fits(lk)[l];if(f)return f}if(lk.d&&lk.d[l])return lk.d[l];if(d[5])return[[[0,lk.kind==='run'?-.7:-1.4]]];return null}
+function wrongFor(lk){return S.wrong&&S.wrong.lk===lk}
+function carrierEnd(lk){const c=(FM[lk.form].p||[]).find(q=>q[0]===(lk.carrier||'T'));if(!c)return null;return lpos(oSpec(lk,c[0],c[4]),c[1],c[2],2)}
+function dSpec(lk,l,d){
+  if(wrongFor(lk)&&d===(FR[lk.front]||[])[lk.ti]){const base=dSpec0(lk,l,d)||[[[0,0]]],e=carrierEnd(lk);if(e)return[base[0],[[e[0]-d[1],e[1]+.45-d[2]]]]}
+  return dSpec0(lk,l,d)}
+function dSpec0(lk,l,d){if(lk.kind==='run'&&d[5]&&d[5]!=='Y')return dRun(lk,l,d);if(lk.kind==='run'){const f=fits(lk)[l];if(f)return f}if(lk.d&&lk.d[l])return lk.d[l];if(d[5])return[[[0,lk.kind==='run'?-.7:-1.4]]];return null}
 function animate(a,b,ms,done){
   cancelAnimationFrame(raf);const st=performance.now();if(RM)ms=1;
   const f=()=>{const p=Math.min(1,(performance.now()-st)/ms);LV_T=a+(b-a)*p;draw();if(p<1)raf=requestAnimationFrame(f);else if(done)done()};
@@ -956,9 +967,15 @@ function draw(){
     const hel=ff==='p'?'#a3530c':ff==='y'?'#8f7f12':ff==='z'?'#b77a73':'#7d0b1c';
     g+=`<g transform="translate(${X(x)},${Y(y)})">${man(rr,fill,hel,ink,l,lfs(l))}${S.phase==='live'&&(tap||(live&&S.sub==='freeze'&&lk.ti!=null))?`<circle class="hit" data-i="${i}" r="${rr*1.5}" fill="transparent" style="cursor:pointer"/>`:''}</g>`;
   });
+  if(live&&wrongFor(lk)&&lv>1.85){const e=carrierEnd(lk);if(e&&inView(e[0],e[1]))g+=`<g transform="translate(${X(e[0])},${Y(e[1])-r*2.1})"><rect x="-38" y="-13" width="76" height="24" rx="6" fill="var(--bad)"/><text text-anchor="middle" y="4" font-size="13" font-weight="800" fill="#fff" font-family="Inter,sans-serif">TACKLE</text></g>`}
   fig.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${lk.fn} front vs ${lk.hideForm?'the offense':FM[lk.form].n}"><defs><clipPath id="halfL"><rect x="${-r*3}" y="${-r*3}" width="${r*3}" height="${r*6}"/></clipPath><clipPath id="halfR"><rect x="0" y="${-r*3}" width="${r*3}" height="${r*6}"/></clipPath><marker id="bh" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--def)"/></marker></defs>${g}</svg>`;
 }
 const ro=new ResizeObserver(draw);ro.observe(fig);
+// Replay: scrub or play the whole snap after answering a live rep.
+function rpSet(v){$('rpSlide').value=v;$('rpLbl').textContent=v>=200?'End':v<=0?'Snap':v<=100?'Read':'Finish'}
+$('rpSlide').addEventListener('input',e=>{if(S.phase!=='fb'||cur().type!=='live')return;cancelAnimationFrame(raf);LV_T=+e.target.value/100;rpSet(+e.target.value);draw()});
+$('rpPlay').onclick=()=>{if(S.phase!=='fb'||cur().type!=='live')return;const lk=cur(),ms=lk.kind==='run'?3000:3600;cancelAnimationFrame(raf);const st=performance.now();
+  const f=()=>{const p=Math.min(1,(performance.now()-st)/ms);LV_T=2*p;rpSet(Math.round(LV_T*100));draw();if(p<1)raf=requestAnimationFrame(f)};LV_T=0;raf=requestAnimationFrame(f)};
 
 function stats(){
   const tot=S.phase==='idle'?Math.min(+$('reps').value,reps().length):S.deck.length;
@@ -989,7 +1006,7 @@ function start(ids){
   S={phase:'live',deck,i:0,score:0,streak:0,hits:0,times:[],missed:[],test:ids?'Missed reps':($('mode').options[$('mode').selectedIndex]||{text:''}).text.split(':')[0]};
   rep();
 }
-function rep(){S.tapPick=null;LV_T=0;S.sub='pre';const tp=cur().type==='tap',lvr=cur().type==='live';dur=tp?+$('secs').value*1000:0;S.phase='live';show(true);$('quit').hidden=false;$('go').textContent=lvr?'Snap':dur?'Skip':tp?'Tap a defender':'Pick an answer';t0=performance.now();cancelAnimationFrame(raf);if(dur)tick()}
+function rep(){S.tapPick=null;S.wrong=null;$('replay').hidden=true;LV_T=0;S.sub='pre';const tp=cur().type==='tap',lvr=cur().type==='live';dur=tp?+$('secs').value*1000:0;S.phase='live';show(true);$('quit').hidden=false;$('go').textContent=lvr?'Snap':dur?'Skip':tp?'Tap a defender':'Pick an answer';t0=performance.now();cancelAnimationFrame(raf);if(dur)tick()}
 function tick(){
   const left=Math.max(0,1-(performance.now()-t0)/dur);
   $('bar').style.transform=`scaleX(${left})`;$('clock').classList.toggle('low',left<.3);
@@ -1010,7 +1027,8 @@ function answer(k){
   fb.querySelector('small').textContent=lk.src.startsWith('p.')?`Spring Install 1 · ${lk.src}`:lk.src;
   flagUI(fb,lk);
   if(lk.type==='tap')draw();
-  if(lk.type==='live')animate(1,2,lk.kind==='run'?1100:1500,()=>$('fb').scrollIntoView({block:'nearest',behavior:'smooth'}));
+  if(lk.type==='live'){if(!ok&&lk.kind==='run'&&lk.ti!=null&&S.tapPick!=null&&S.tapPick!==lk.ti)S.wrong={lk,pick:S.tapPick};
+    animate(1,2,lk.kind==='run'?1100:1500,()=>{rpSet(200);$('replay').hidden=false;$('fb').scrollIntoView({block:'nearest',behavior:'smooth'})})}
   stats();$('go').textContent=S.i+1>=S.deck.length?'See results':'Next rep';
   if(lk.type!=='live')fb.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
