@@ -153,7 +153,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
       <div class="flaglist" id="flagList" hidden></div>
       <div class="setup" id="setup">
         <label for="pack">Pack<select id="pack"></select></label>
-        <label for="mode">Test<select id="mode"><option value="full" selected>Full rep: all four steps</option><option value="formations">Formations</option><option value="plays">Plays and assignments</option><option value="points">Points and ID</option><option value="movement">Movement: live reads and reactions</option><option value="terms">RMU terms and adjusters</option><option value="mix">Mix of everything</option></select></label>
+        <label for="mode">Test<select id="mode"><option value="full" selected>Full rep: all four steps</option><option value="formations">Formations</option><option value="plays">Plays and assignments</option><option value="points">Points and ID</option><option value="live">Movement only: pieces move, you read</option><option value="movement">Movement: live reads and reactions</option><option value="terms">RMU terms and adjusters</option><option value="mix">Mix of everything</option></select></label>
         <div class="row2">
           <label for="secs">Tap-rep clock<select id="secs"><option value="10">10 sec</option><option value="8" selected>8 sec</option><option value="5">5 sec</option><option value="3">3 sec</option><option value="0">No clock</option></select></label>
           <label for="reps">Reps<select id="reps"><option value="10" selected>10</option><option value="20">20</option><option value="999">All</option></select></label>
@@ -747,7 +747,7 @@ function start(ids){
   else if(md==='full'){
     const ks=shuffle([...new Set(reps().filter(q=>q.chain!=null).map(q=>q.chain))]).slice(0,n>=999?99:Math.max(1,Math.round(n/4)));
     deck=[];ks.forEach(k=>reps().map((q,i)=>[q,i]).filter(([q])=>q.chain===k).sort((a,b)=>a[0].step-b[0].step).forEach(([,i])=>deck.push(i)));
-  }else deck=shuffle(reps().map((_,i)=>i).filter(i=>{const g=grp(reps()[i]);return g!=='full'&&(md==='mix'||md===g)})).slice(0,n);
+  }else deck=shuffle(reps().map((_,i)=>i).filter(i=>{const g=grp(reps()[i]);const q=reps()[i];if(md==='live')return q.type==='live'&&q.chain==null;return g!=='full'&&(md==='mix'||md===g)})).slice(0,n);
   S={phase:'live',deck,i:0,score:0,streak:0,hits:0,times:[],missed:[]};
   rep();
 }
