@@ -215,7 +215,7 @@ const FM={
 
 // ===== PACKS: every answer is from the Spring 2026 Install 1 PDF. Correct answer is always listed first.
 const Q=(cat,form,front,fn,call,q,opts,why,src,o={})=>({cat,form,front,fn,call,q,opts,why,src,r:o.r});
-const PACKS={i1:{name:'Install 1 + Pass Game',reps:[
+const PACKS={i1:{name:'Install 1 + Fall Camp',reps:[
  // ---- 40/41 Tight Zone (TE): Y is playside
  Q('Assignment','dare','o40','Over','Under Dare Rt <b>40</b> · Tight Zone (TE)','You are the playside Y. What is your assignment?',
   ['“Zone” PS D gap','“Zone” PS C gap','“Zone” BS C gap','Climb to the S'],'Playside TE on 40/41: “Zone” playside D gap.','p. 7'),
@@ -630,6 +630,147 @@ const W3=['3x1: Y, Z and H to the strength','2x2: Y and Z to the strength','3x0:
  ['dice','Cheat sheet','What are C words?',[W3[2],W3[0],W3[1],W3[3]],'C words are 3x0: the Y aligns to the strength alone.',DECK],
  ['dare','Cheat sheet','What are H words?',[W3[3],W3[0],W3[1],W3[2]],'H words: the Y and H align to the strength.',DECK]
 ].forEach(([f,sub,q,opts,why,src])=>PACKS.i1.reps.push({cat:'Formation',form:f,front:'2hi',fn:'2-high',view:'full',call:`Formations · ${sub}`,q,opts,why,src}));
+// ===== FALL CAMP 2026: every answer from the Fall Camp install PDFs (practice # and page in the source line)
+FR.o30n=FR.o30.map(d=>d[3]==='p'?[d[0],d[1],d[2],'',...d.slice(4)]:d);
+{const F=(n,p)=>`Fall Camp Practice ${n} · p. ${p}`,FB=p=>`Fall Camp Install 1 Basics · p. ${p}`,DI=p=>`Defensive ID · p. ${p}`;
+ const R=PACKS.i1.reps,T=(q,o,w,s)=>R.push(NF('Terminology','RMU terms',q,o,w,s)),A=(call,q,o,w,s)=>R.push(NF('Assignment',call,q,o,w,s)),ID=(q,o,w,s)=>R.push(NF('Terminology','Defensive ID',q,o,w,s));
+ // --- run game: TE rows from the assignment tables
+ A('Under Dice Lt <b>34</b> · Mid Zone','You are the playside TE on 34/35. What is your assignment?',['NA: there is no playside TE on 34/35','“Zone” PS C gap','“Zone” PS D gap','Wham back for the C gap defender'],'34/35 Mid Zone (SE): the playside TE row is NA.',F(3,7));
+ A('Under Dice Lt <b>34</b> · Mid Zone','You are the backside TE on 34/35. What is your assignment?',['“Zone” BS C gap','“Zone” BS B gap','1st alley defender','Seal hinge, BS C to D gap'],'34/35 backside TE: “Zone” BS C gap, PS lead.',F(3,7));
+ A('Under Dice Lt <b>34</b> · Mid Zone','Backside TE on 34. There is a defender in your C gap. What do you do?',['Lead PS number on him','Check step to the −2','Check step to the −1','Arc to the alley'],'34/35 backside TE: versus a C gap player, lead PS number.',F(3,7));
+ A('Under Dice Lt <b>34</b> · Mid Zone','Backside TE on 34. Your C gap is open. What do you do?',['Check step to the −2','Check step to the −1','Lead PS number on the end','Climb to the point'],'34/35 backside TE: open C gap, check step to the −2.',F(3,7));
+ A('Under Dice Lt <b>34</b> · Mid Zone','On 34/35, RAM Gang is called. Does it include the backside TE?',['No, RAM Gang does not include the BS TE','Yes, everyone gangs','Only if the TE is covered','Only vs a 9 technique'],'34/35 RPO adjustment: RAM Gang does not include the BS TE.',F(3,7));
+ A('Under Dip Lt <b>31</b> Wham','On 30/31 WHAM, what does the wham back do?',['Fax across the formation and block the C gap defender inside out','Lead up to the point','Arc to the 1st alley defender','Seal the backside hinge'],'30/31 WHAM: wham back for the C gap defender. Fax across the formation, block him inside out. Aim point: toe line of the OL.',F(2,9));
+ A('Under Dip Lt <b>31</b> Wham','On WHAM, the TE is attached. Who is the wham back responsible for now?',['The D gap defender','The C gap defender','The point','The −1'],'30/31 WHAM: if the TE is attached, the wham back is now responsible for the D gap defender.',F(2,9));
+ A('Under Dip Lt <b>31</b> Wham','Wham back technique: which shoulder and hat placement?',['Same foot, same shoulder, inside hat placement','Opposite foot, outside hat placement','Hands only, no hat','Cut him'],'30/31 WHAM coaching points: aim point toe line of the OL; same foot, same shoulder; inside hat placement.',F(2,9));
+ A('Dice Lt <b>130</b> · Tight Zone Read','You are the backside TE on 130/131. What is your assignment?',['1st alley defender: arc, block nose up to his outside number','“Zone” BS C gap','Kick out the end man on the line','Seal hinge'],'130/131 backside TE: 1st alley defender. Arc to him, block nose up to the outside number. You are blocking for the QB keep.',F(2,11));
+ A('Trips Rt <b>48</b> · Stretch Wall & Option','You are the playside TE on 48/49. What is your assignment?',['“C” gap to the point','“D” gap to the S','Leave the C gap defender for the pitch key','Kick out the end'],'48/49 playside TE: C gap to the point.',F(8,3));
+ A('Trips Rt <b>48</b>','Playside TE on 48. You are covered. What do you do?',['“TOE” call, to the point with outside footwork','“GIT” call, climb inside','Leave him for the pitch','Base him and stay on'],'48/49 playside TE, covered: “TOE” to the point, outside footwork.',F(8,3));
+ A('Trips Rt <b>48</b>','Playside TE on 48 vs a 9 technique. What do you do?',['Make the “9” call, dip and rip to the point','“TOE” call, outside footwork','Reach the 9 technique','Arc to the S'],'48/49 playside TE vs a 9 tech: “9” call, dip and rip to the point.',F(8,3));
+ A('Trips Rt <b>48</b>','On 48 you see a 9 technique plus a blitz outside. What call are you ready to make?',['“GANG”: the blitzer becomes the pitch key','“TOE”','“BOX IT”','“FIRE”'],'48/49 coaching point: be ready to make the GANG call vs a 9 + blitz outside (blitzer = pitch key).',F(8,3));
+ A('Under Dice Lt <b>49</b>','You are the backside TE on 48/49. What is your assignment?',['“−C” gap to the BS LB','“Zone” BS C gap','Seal hinge','1st alley defender'],'48/49 backside TE: −C gap to the BS LB.',F(8,3));
+ A('Under Dice Lt <b>49</b>','Backside TE on 48/49. Your C gap is open (uncovered). What do you do?',['Clear the C gap, lean back to the −1','Reach the C gap','Clear the C gap, lean back to the −2','Hold and sift'],'48/49 backside TE: covered, reach the C gap. Uncovered, clear the C gap and lean back to the −1.',F(8,3));
+ A('Trice Rt <b>Oklahoma</b> · Speed Option','You are the backside TE on Oklahoma/Oregon. Uncovered: what do you do?',['Clear the −C gap, lean back to the −2','Clear the −C gap, lean back to the −1','Arc to the alley','Base the end'],'Oklahoma/Oregon backside TE: −C gap to the BS LB. Covered, reach −C. Uncovered, clear −C and lean back to the −2.',F(11,4));
+ A('Pistol Dip Lt <b>11</b> · Power','You are the playside TE on 10/11 and you are OFF the ball. What is your assignment?',['Kick out the C gap defender through his inside number','Base the 1st man outside the OT','Seal hinge','Lead to the point'],'10/11 playside TE, OFF: align with leverage, step through the inside hip of the PST, kick out through the inside number of the C gap defender.',F(6,4));
+ A('Pistol Dip Lt <b>11</b> · Power','You are the playside TE on 10/11 and you are INLINE. What is your assignment?',['Base the 1st man outside the OT','Kick out the C gap defender','Arc to the D gap defender','Pull for the +1'],'10/11 playside TE, INLINE: base the 1st man outside the OT (Tite base footwork; QTres to the point if the B gap is open).',F(6,4));
+ A('Pistol Dip Lt <b>11</b> · Power','You are the backside TE on 10/11 or 20/21. What is your assignment?',['BS C to D gap, seal hinge','“Zone” BS C gap','2nd puller, iso the +1','Kick out the C gap'],'10/11 and 20/21 backside TE: BS C to D gap, seal hinge.',F(6,4));
+ A('Tares Rt <b>20</b> · Power','Inline playside TE on 20/21 vs a 6 or 6i. What do you do?',['Arc to the D gap defender (“FIRE” = gap)','Gap, Tres to the point if B is open','“9” call, inside lateral lead to the +1','Kick out the C gap'],'20/21 playside TE inline: vs 6/6i, arc to the D gap defender. “FIRE” = gap.',F(6,6));
+ A('Tares Rt <b>20</b> · Power','Inline playside TE on 20/21 vs a 5 technique. What do you do?',['Gap, Tres to the point if the B gap is open','Arc to the D gap defender','“9” call, inside lateral lead to the +1','Base him'],'20/21 playside TE inline: vs 5, gap. Tres to the point if B is open.',F(6,6));
+ A('Tares Rt <b>20</b> · Power','Inline playside TE on 20/21 vs a 9 technique. What do you do?',['Make the “9” call, inside lateral lead to the +1','Arc to the D gap defender','Gap, Tres to the point','Kick out the 9'],'20/21 playside TE inline: vs 9, make the “9” call, inside lateral lead to the +1.',F(6,6));
+ A('Tares Rt <b>20</b> · Power','Inline playside TE on 20/21. You see edge pressure. What do you do?',['Make the “FIRE” call and take your gap','Arc to the edge rusher','Kick him out','Climb to the +1'],'20/21 coaching point: edge blitz, make the “FIRE” call and gap.',F(6,6));
+ A('Trips Rt <b>15</b> · Counter','You are the backside TE on 14/15 counter. What is your assignment?',['BS C to D gap, seal hinge','1st puller','“Zone” BS C gap','Arc to the alley'],'14/15 backside TE: BS C to D gap, seal hinge. You could be tagged as a puller.',F(5,7));
+ A('Dice Lt <b>24</b> · Counter','You are an off-ball backside TE/FB on 14/15 or 24/25. What is your assignment?',['2nd puller: read the 1st puller, iso the +1','1st puller: kick out','Seal hinge','BS C gap'],'14/15 and 24/25 BS off TE/FB: 2nd puller. Read the 1st puller, iso the +1.',F(5,7));
+ A('Dice Lt <b>24</b> · Counter','2nd puller on counter. What is the WIDE technique?',['Shuffle, shuffle, read the 1st puller, iso +1','Jab away, read the 1st puller, iso +1','1-2-3 with depth, redirect, read the 1st puller, iso +1','Open and run to the edge'],'2nd puller: Wide = shuffle, shuffle. Tite = jab away. Swag = 1-2-3 with depth, redirect. All read the 1st puller and iso the +1.',F(5,7));
+ A('Dice Lt <b>24</b> · Counter','2nd puller on counter. What is the TITE technique?',['Jab away, read the 1st puller, iso +1','Shuffle, shuffle, read the 1st puller, iso +1','1-2-3 with depth, redirect','Kick out the end'],'2nd puller: Tite = jab away, read the 1st puller, iso +1.',F(5,7));
+ A('Dice Lt <b>24</b> · Counter','What does SUPER mean on counter?',['2 TEs pulling','The QB keeps','The backside tackle pulls','Base blocking'],'14/15 and 24/25: SUPER = 2 TEs pulling.',F(5,7));
+ A('Under Dare Lt <b>13</b> · Heat','You are the playside TE on 12/13 HEAT. Who do you block?',['The 1st man outside the OT','The C gap defender, kick him out','The point','The −1'],'12/13 HEAT playside TE: 1st outside the OT.',F(5,11));
+ A('Under Dare Lt <b>13</b> · Heat','Playside TE on HEAT. He is head up to inside on you. Footwork?',['Inside 90, base him','Outside 90, base the near number','Kick him out','Reach him'],'12/13 HEAT: head up to inside, inside 90 and base.',F(5,11));
+ A('Under Dare Lt <b>13</b> · Heat','Playside TE on HEAT vs a 9 technique. Footwork?',['Outside 90, base the near number','Inside 90, base him','“9” call, climb','Kick him out'],'12/13 HEAT: 9 tech, outside 90, base near number.',F(5,11));
+ A('Under Dare Lt <b>13</b> · Heat','You are the BACKSIDE TE on HEAT. What is your job?',['1st puller: kick out the 1st man outside the PS tackle','Seal hinge','2nd puller, iso +1','BS C gap'],'12/13 HEAT: backside TE is the 1st puller and kicks out the 1st man outside the PS tackle. A 2nd backside TE is the 2nd puller to the +1.',F(5,11));
+ A('Under Trips Lt Snug <b>Plow</b>','On RAKE/PLOW you are the inside #2 skill. What is your job?',['Pin the C gap defender','Pull for force','Crack the point','Crossfield cutoff'],'Rake/Plow playside skill: inside #1 pulls for force, inside #2 pins the C gap defender, inside #3 cracks the point.',F(11,6));
+ A('Under Trips Lt Snug <b>Plow</b>','On RAKE/PLOW you are the inside #1 skill. What is your job?',['Pull for force','Pin the C gap defender','Crack the point','Block the backside LB'],'Rake/Plow playside skill: inside #1 pulls for force.',F(11,6));
+ A('Crowd Lt <b>96</b> · Sprint Out','Y/H on 96/97 sprint out. What is your assignment?',['BS C gap defender. Open C gap: expand width and depth C− to D−','PS C gap defender','Release to the flat','Block the point'],'96/97 protection, Y/H: BS C gap defender. Open C gap, expand with width and depth from C− to D−. Keep eyes up for threats.',F(16,4));
+ // --- run tags
+ const TG=['Kick out the backside C/D gap defender','Bypass the backside C/D gap defender, block 2nd level','Fax back, bypass to a line of scrimmage screen','Fax back, bypass to the flat on a naked'];
+ T('Run tag: what is WHAM?',TG,'WHAM: kick out the backside C/D gap defender.',F(3,6));
+ T('Run tag: what is WIFF?',[TG[1],TG[0],TG[2],TG[3]],'WIFF: bypass the backside C/D gap defender, block the 2nd level.',F(3,6));
+ T('Run tag: what is WIZZ?',[TG[2],TG[3],TG[1],TG[0]],'WIZZ: fax back, bypass to a line of scrimmage screen.',F(3,6));
+ T('Run tag: what is WAFFLE?',[TG[3],TG[2],TG[0],TG[1]],'WAFFLE: fax back, bypass to the flat on a naked.',F(3,6));
+ T('Run tag: what is FIZZ?',['Jab, flat to a line of scrimmage screen','Fax back, bypass to the flat on a naked',TG[0],TG[1]],'FIZZ is a jab, flat to a line of scrimmage screen.',F(3,6));
+ T('Run tag: what is WRACK?',['WIZZ plus a crack by the detached players','WIFF plus a kickout','WHAM by both TEs','A reverse off the WIZZ'],'WRACK: WIZZ + crack by detached players.',F(5,6));
+ // --- formation adjustments, personnel, motions, shifts
+ T('Personnel: what is LION (12P)?',['1 RB (T), 2 TE (Y, H), 2 WR (Z, X)','1 RB, 1 TE, 3 WR','1 RB, 3 TE, 1 WR','2 RB, 2 TE, 1 WR'],'LION (12P): 1 RB (T), 2 TE (Y, H), 2 WR (Z, X).',F(2,2));
+ T('Personnel: what is REX (11P)?',['Regular personnel with the X and Z switched','1 RB, 2 TE, 2 WR','Empty, 5 WR','Regular with the Y and H switched'],'REX (11P): 1 RB (T), 1 TE (Y), 3 WR (Z, H, X), X and Z switch.',F(3,2));
+ T('Personnel: what is ZEBRA (13P)?',['1 RB (T), 3 TE (Y, H, X), 1 WR (Z)','1 RB (T), 3 TE (Y, H, Z), 1 WR (X)','1 RB, 2 TE, 2 WR','2 RB, 3 TE'],'ZEBRA (13P): 1 RB (T), 3 TE (Y, H, X), 1 WR (Z). XEROX is the same with the Z as a TE and X as the WR.',F(4,2));
+ T('Personnel: what is XEROX (13P)?',['1 RB (T), 3 TE (Y, H, Z), 1 WR (X)','1 RB (T), 3 TE (Y, H, X), 1 WR (Z)','1 RB, 2 TE, 2 WR','0 RB, 3 TE, 2 WR'],'XEROX (13P): 1 RB (T), 3 TE (Y, H, Z), 1 WR (X).',F(4,2));
+ const FA=['Strong side adjustment: #2 sets the point on the hash','Weak side adjustment: #2 sets the point on the hash','Strong side adjustment: #2 sets the point less than 4 yds from the EMOL','Field adjustment: #1 aligns on the hash'];
+ T('Formation adjustment: what is STASH?',FA,'STASH: strong side adjustment, #2 sets the point on the hash.',F(2,5));
+ T('Formation adjustment: what is WASH?',[FA[1],FA[0],FA[2],FA[3]],'WASH: weak side adjustment, #2 sets the point on the hash.',F(2,5));
+ T('Formation adjustment: what is SNUG?',[FA[2],FA[0],FA[1],FA[3]],'SNUG: strong side adjustment, #2 sets the point less than 4 yds from the EMOL.',F(3,4));
+ T('Formation adjustment: what is WEB?',['Weak side adjustment: #2 sets the point less than 4 yds from the EMOL',FA[2],FA[1],FA[3]],'WEB: weak side adjustment, #2 sets the point less than 4 yds from the EMOL.',F(3,4));
+ T('Formation adjustment: what is HASH?',[FA[3],'Field adjustment: #1 aligns on the divide',FA[0],FA[1]],'HASH: field adjustment, #1 aligns on the hash.',F(3,4));
+ T('Formation adjustment: what is OTTO?',['3x1 adjustment: switch #1 and #3','Switch #1 and #2 to the strength','Switch #2 and #3','Full formation adjustment'],'OTTO: a 3x1 formation adjustment, switch #1 and #3.',F(3,4));
+ T('Formation adjustment: what is BUNCH?',['Both sides: both #2s set the point less than 4 yds from the EMOL','#2 and #3 align in a bunch to the strength','#1 aligns on the hash','Switch #1 and #2 on both sides'],'BUNCH: both sides adjustment, both #2s set the point less than 4 yds from the EMOL.',F(3,4));
+ T('Formation adjustment: what is SLICK?',['Strong side: #2 and #3 align in a bunch, #1 base split','Weak side: #2 and #3 align in a bunch','Both #2s set the point','Switch #1 and #3'],'SLICK: strong side adjustment, #2 and #3 align in a bunch, #1 base split. WICK is the weak side version.',F(11,2));
+ T('Formation adjustment: what is OVER?',['The X moves over to the strength as the new #1','The Y moves to the weak side','The H moves into the backfield','The T aligns over the TE'],'OVER: the X moves over to the strength of the formation as the new #1 (if on in the original formation, stay on).',F(11,2));
+ const MO=['The tag WR motions toward the ball','The tag WR motions to the other side of the formation','The tag WR motions to the opposite A gap, then returns','The tag WR motions away from the core and becomes the new #1'];
+ T('Motion: what is ACROSS (skate) / FAST (on the run)?',[MO[1],MO[0],MO[2],MO[3]],'ACROSS = skate, FAST = on the run: the tag WR motions to the other side of the formation.',F(4,4));
+ T('Motion: what is RETURN (skate) / FETCH (on the run)?',[MO[2],MO[1],MO[0],MO[3]],'RETURN = skate, FETCH = on the run: the tag WR motions to the opposite side A gap, then returns to his original side.',F(4,4));
+ T('Motion: what is AWAY (skate) / FLY (on the run)?',[MO[3],MO[1],MO[2],MO[0]],'AWAY = skate, FLY = on the run: the tag WR motions away from the core, becoming the new #1.',F(4,4));
+ T('Shift: what does SLIDE mean for the Y and H?',['The Y and H shift from a power pair formation to an open set','The Y and H switch sides','The Y and H motion into the backfield','The Y slides down inside the tackle'],'SLIDE: the Y and H are shifting from a power pair formation to an open set.',F(4,4));
+ T('Shift: what is EXPRESS?',['The Y aligns on the ball, changes sides quickly on the QB’s “down” command and resets','The Y motions into the backfield','The H and Y switch on the snap','The T motions out to empty'],'EXPRESS: the Y aligns on the ball in the formation called, changes sides quickly on the QB’s “down” command and resets in his final alignment. The tag WR motions across on QB command.',F(16,2));
+ T('Motion: what is TILT?',['The T shifts to the opposite side alignment and gets set','The T starts in pistol and shifts to sidecar','The T starts empty, short motions back home','The Y shifts to the other side'],'TILT: the T shifts to the opposite side alignment and gets set.',F(5,3));
+ T('Motion: what is HOME?',['The T starts in an empty set, short motions back next to the QB','The T shifts to the opposite side','The T starts in pistol and shifts to sidecar','The Y comes back inline'],'HOME: the T starts in an empty set, starts in short motion, then goes back next to the QB in his home alignment.',F(7,2));
+ // --- pass game adjusters
+ const PA=['Post snap switch release of #1 and #2 to the strength','Post snap switch release of #1 and #2 away from the strength','Post snap switch release of #2 and #3 to the 3 man side','Post snap switch release of #1, #2 and #3 to the 3 man side'];
+ T('Pass adjustment: what is SWITCH?',PA,'SWITCH: post snap switch release of #1 and #2 to the strength of the formation.',F(5,13));
+ T('Pass adjustment: what is AXE?',[PA[1],PA[0],PA[2],PA[3]],'AXE: post snap switch release of #1 and #2 away from the strength.',F(5,13));
+ T('Pass adjustment: what is SWAP?',[PA[2],PA[3],PA[0],PA[1]],'SWAP: post snap switch release of #2 and #3 to the 3 man side.',F(5,13));
+ T('Pass adjustment: what is SWERVE?',[PA[3],PA[2],PA[0],'Post snap switch release of #1 and #3 to the 3 man side'],'SWERVE: post snap switch release of #1, #2 and #3 to the 3 man side.',F(5,13));
+ T('Pass adjustment: what is SWIVEL?',['Post snap switch release of #1 and #3 to the 3 man side',PA[2],PA[3],PA[0]],'SWIVEL: post snap switch release of #1 and #3 to the 3 man side.',F(5,13));
+ // --- basics
+ T('Which way do even numbers go?',['Right of the center','Left of the center','To the TE','Away from the TE'],'Even numbers are to the right, odd numbers to the left of the center.',FB(8));
+ T('In the run game, what do the 30s mean?',['Away from the TE, zone scheme','To the TE, zone scheme','Away from the TE, gap scheme','To the TE, gap scheme'],'10s: away from TE, gap. 20s: to TE, gap. 30s: away from TE, zone. 40s: to TE, zone.',FB(8));
+ T('In the run game, what do the 20s mean?',['To the TE, gap scheme','Away from the TE, gap scheme','To the TE, zone scheme','Away from the TE, zone scheme'],'20s: to the TE, gap scheme.',FB(8));
+ T('What are the 100s?',['Backside C gap reads','Base protection as quick game','Screens','Sprint outs'],'Triple digit 100s: backside C gap reads.',FB(8));
+ T('What do the 80s and 90s mean?',['80s: screens. 90s: sprint outs','80s: sprint outs. 90s: screens','80s: 7 man protection. 90s: screens','80s: quick game. 90s: nakeds'],'50s: 5 man protection. 60s: 6 man. 70s: 7 man. 80s: screens. 90s: sprint outs.',FB(8));
+ T('Directional codes: what is HOT and what is COLD?',['Hot is left, Cold is right','Hot is right, Cold is left','Hot is to the field, Cold is to the boundary','Hot is to the TE, Cold is away'],'Directional codes: “Hot” is left, “Cold” is right. Think of it as turning on a faucet.',FB(8));
+ T('You did not get the play. What do you do?',['Tap the top of your helmet while staring at your signaler','Ask the QB in the huddle','Line up and guess','Call timeout'],'If you DON’T get the play, TAP the top of your helmet while staring at your signaler.',FB(9));
+ T('Cadence: what does “MONDAY” mean?',['On 1','On the quick','On 3','Turbo'],'“MONDAY” = on 1. “SUNDAY” = on the quick. “On Black” = on 3.',FB(7));
+ T('Scramble rules: you are short and outside the numbers to the scramble side. What do you do?',['Go deep','Stay on your level and sprint to the scramble side','Come back to the QB','Block the man covering you'],'Receivers: short and outside the numbers to the scramble side, go deep.',FB(3));
+ T('Scramble rules: you are inside, on your level. What do you do?',['Stay on your level, sprint to the scramble side, go deep once outside the numbers','Go deep right away','Stop and sit','Block the nearest defender'],'All others stay on your level and sprint to the scramble side, go deep once outside the numbers. Come under defenders on your level.',FB(3));
+ T('Scramble rules: you see the QB tuck the ball. What do you do?',['Block the man covering you','Keep running your route','Go deep','Come back for a pitch'],'If the QB decides to run (ball tucked), block the man covering you. Loafs kill scrambles.',FB(3));
+ T('Numeric T alignments: what does a number before the formation do?',['Puts the T off the ball in that numbered spot','Tells the Y where to align','Sets the snap count','Changes the protection'],'When a number precedes the formation, the T aligns in the Numeric Alignment System spot, off the ball. Even is right, odd is left. 0/1 next to the QB, 2/3 wing, 4/5 slot, 6/7 middle, 8/9 outside.',F(6,2));
+ T('Numeric T alignments: what is “3”?',['Left wing','Right wing','Left slot','Next to the QB on the left'],'Odd is left: 1 next to the QB, 3 wing, 5 slot, 7 middle, 9 outside.',F(6,2));
+ // --- defensive ID
+ ID('Defensive codes: who is the J (Jack)?',['Out in 3 and 2 LB sets, outside LB in 4 LB sets, opposite the skill','Middle LB in 3 LB sets','Goes to the offensive skill','The 4th DL / known rusher'],'J = Jack: out in 3 and 2 LB sets, outside LB in 4 LB sets, opposite the skill.',DI(2));
+ ID('Defensive codes: who is the R (Rover)?',['4th DL / known rusher who can align in any LB spot','Strong safety','Boundary corner','Field end'],'R = Rover: 4th defensive lineman / known rusher that can be aligned in any LB spot (or a 5th DL).',DI(2));
+ ID('Defensive codes: who is the A (Anchor)?',['Boundary defensive end','Field defensive end','Wider DT','Nose'],'A = Anchor, the boundary DE. E = End, the field DE.',DI(2));
+ ID('Defensive codes: who is the S (Sam)?',['The backer that goes to the offensive skill','The middle backer','The boundary backer','Strong safety'],'S = Sam: goes to the offensive skill. W = Will, opposite the Sam.',DI(2));
+ ID('Front: what is OKIE?',['Center covered, guards uncovered','Center and both guards covered','2 DL inside the tackles','Center uncovered, both guards covered'],'OKIE: center covered, guards uncovered. BEAR: center covered and both guards covered (B gaps).',FB(5));
+ ID('Front: what is BEAR?',['Center covered and both guards covered','Center covered, guards uncovered','Center uncovered','Only the tackles covered'],'BEAR: center covered, both guards covered (B gaps).',FB(5));
+ ID('Front: what is GRIZZLY vs CUB?',['Cub = Grizzly with a LB over the center','Cub = Grizzly with a 5th DL','Cub = Bear with the safety down','They are the same front'],'Grizzly (Cub = LB over center).',DI(5));
+ ID('What does CHOKE do?',['Puts an adjuster on the TE','Walks the Will out','Brings the safety into the box','Pinches the DL'],'Choke puts an adjuster on the TE.',DI(5));
+ ID('Stunt: SLANT vs ANGLE?',['Slant goes to the strong side, Angle goes away from the strong side','Slant goes away, Angle goes to the strong side','Both go to the field','Slant is the LBs, Angle is the DL'],'Slant: movement to the strong side of the formation. Angle: away from the strong side.',DI(8));
+ ID('Blitz: what is BUICK?',['2 from the boundary','2 from the field','2 from the middle','1 from each side, inside'],'Buick: 2 from the boundary. Ford: 2 from the field (unless FSL). Mustang: 2 from the middle.',DI(10));
+ ID('Blitz: what is FORD?',['2 from the field','2 from the boundary','2 from the middle','1 from each side, outside'],'Ford: 2 from the field (unless FSL).',DI(10));
+ ID('Blitz: what is ENVOY vs OUTRAGE?',['Envoy: 1 from each side inside. Outrage: 1 from each side outside','Envoy: 2 from the field. Outrage: 2 from the boundary','Envoy: outside. Outrage: inside','Both are 2 from the middle'],'Envoy: even, 1 from each side, inside. Outrage: even, 1 from each side, outside.',DI(10));
+ ID('Blitz: what is ESCORT?',['1 from each side: 1 inside, 1 outside','2 from the field including the Sam and safety','2 from the middle','Everyone blitzes'],'Escort: even, 1 from each side, 1 inside / 1 outside. Ford Storm: 2 from the field (includes the Sam + safety).',DI(11));
+ const CV=['4 deep, 3 under (quarters)','3 deep, 4 under','2 deep, 5 under','Man free'];
+ ID('Coverage: what is Cover 4?',CV,'Cover 4: 4 deep, 3 under (aka Quarters).',DI(28));
+ ID('Coverage: what is Cover 1?',[CV[3],CV[1],CV[2],CV[0]],'Cover 1: aka Man Free.',DI(13));
+ ID('Coverage: what is Cover 6?',['Quarter, quarter, half','Half, quarter, quarter','3 deep, 4 under','2 deep, 6 under'],'Cover 6: ¼, ¼, ½. Cover 8 is the flip: ½, ¼, ¼.',DI(29));
+ ID('Coverage: what is Cover 9?',['3 deep, 4 under with the FS down weak','2 deep, 5 under','4 deep, 3 under','No deep'],'Cover 9: 3 deep, 4 under, FS down weak.',DI(23));
+ ID('Coverage: what is Cover 28?',['2 deep, 6 under (drop 8)','2 deep, 4 under (flat zone)','2 deep, 5 under','3 deep, 3 under'],'Cover 28: 2 deep, 6 under, which is drop 8. Cover 24: 2 deep, 4 under (flat zone).',DI(17));
+ ID('Pressure: what is HOT ZONE vs BLITZ ZONE?',['Hot Zone brings 6, Blitz Zone brings 5, zone behind both','Hot Zone brings 5, Blitz Zone brings 6','Both are man behind','Hot Zone is Cover 0'],'Hot Zone: bring 6, zone behind. Blitz Zone: bring 5, zone behind.',DI(34));
+ ID('Pressure: what is SIM vs SUPER SIM?',['Sim: blitz 1, drop 1. Super Sim: blitz 2, drop 2','Sim: blitz 2, drop 1. Super Sim: blitz 3','Sim brings 6. Super Sim brings 7','Both are Cover 0'],'Sim: blitz 1, drop 1. Super Sim: blitz 2, drop 2. Zone Dog: blitz 2, drop 1.',DI(37));
+ // --- tap reps on the field
+ const TP=(form,front,fn,call,q,who,why,src,me)=>{const ti=FR[front].findIndex(d=>d[0]===who);R.push(Object.assign({type:'tap',cat:'Tap: your man',form,front,fn,call,q,opts:[],ti,why,src},me?{me}:{}))};
+ TP('dice','o30','Over','Under Dice Lt <b>34</b> · backside Y','Backside Y on 34. Tap who you block.','AA','He’s in your C gap. Versus a C gap player, lead PS number on him.',F(3,7));
+ TP('dice','u30','Under','Under Dice Lt <b>34</b> · backside Y','Backside Y on 34. Tap who you block.','AA','The AA is in your C gap. Versus a C gap player, lead PS number on him.',F(3,7));
+ TP('dice','og30','Over G','Under Dice Lt <b>34</b> · backside Y','Backside Y on 34. Your C gap is open. Tap who you check step to.','$','Open C gap: check step to the −2. The point is the M, so the −1 is the W and the −2 is the $.',F(3,7));
+ TP('trips','o40','Over','Trips Rt <b>48</b> · playside Y','Playside Y on 48. You are covered. Make the TOE call. Tap who you work to.','M','Covered: “TOE” to the point, outside footwork. The point is the M.',F(8,3));
+ TP('dip','o30n','Over','Pistol Dip Lt <b>11</b> · Y off the ball','Playside Y on 11, off the ball. Tap who you kick out.','AA','Off: kick out the C gap defender through his inside number.',F(6,4));
+ TP('dare','o40','Over','Under Dare Rt <b>12</b> · Heat · playside Y','Playside Y on 12 HEAT. Tap who you block.','EE','1st man outside the OT. He’s head up to inside on you: inside 90, base.',F(5,11));
+ // --- live: pieces move, you read (defender movement follows the install cards)
+ const LV=s=>{s.type='live';s.opts=s.opts||[];s.view='box';if(s.tgt)s.ti=FR[s.front].findIndex(d=>d[0]===s.tgt);R.push(s)};
+ const P34='You’re the backside Y on 34. Tap Snap. The play stops after the first steps.';
+ LV({kind:'run',cat:'Live: backside 34',form:'dice',front:'og30',fn:'Over G',call:'Under Dice Lt <b>34</b> · backside Y',src:F(3,7),pre:P34,q:'Nobody showed in your C gap. Tap who you check step to.',tgt:'$',
+  why:'Open C gap on 34: check step to the −2. The M is the point, the W is the −1, so the $ is yours.',
+  d:{M:[[[1.4,-.4]]],W:[[[1.6,-.6]]],'$':[[[2.6,-1.4]],[[1.4,-1]]],AA:[[[-.3,-.7]]]},o:{Y:[[[.5,.4]],[[1.6,2.4]]]}});
+ LV({kind:'run',cat:'Live: backside 34',form:'dice',front:'o30',fn:'Over',call:'Under Dice Lt <b>34</b> · backside Y',src:F(3,7),pre:P34,q:'Tap who you block.',tgt:'AA',
+  why:'The AA is in your C gap. Versus a C gap player, lead PS number on him.',
+  d:{AA:[[[.3,-.6]]],W:[[[1.4,-.4]]],M:[[[1.2,-.4]]],'$':[[[1.6,-.8]]]},o:{Y:[[[.5,.4]],[[.8,.9]]]}});
+ LV({kind:'run',cat:'Live: backside 34',form:'dice',front:'u30',fn:'Under',call:'Under Dice Lt <b>34</b> · backside Y',src:F(3,7),pre:P34,q:'Tap who you block.',tgt:'AA',
+  why:'The AA on the tackle’s outside shoulder is in your C gap. Versus a C gap player, lead PS number on him.',
+  d:{AA:[[[-.2,-.5]]],W:[[[1.2,-.4]]],M:[[[1.2,-.5]]]},o:{Y:[[[.5,.4]],[[1,.9]]]}});
+ LV({kind:'run',cat:'Live: 48 playside',form:'trips',front:'o40',fn:'Over',call:'Trips Rt <b>48</b> · TOE call',src:F(8,3),pre:'You’re the playside Y on 48 and you’re covered. Tap Snap. The play stops after the first steps.',q:'You made the TOE call. Tap who you work to.',tgt:'M',
+  why:'Covered on 48: “TOE” to the point with outside footwork. The PST takes the end, you’re on the point, the M.',
+  d:{EE:[[[.6,-.4]]],M:[[[1.6,-.4]]],W:[[[1.6,-.4]]],S:[[[1,-.5]]]},o:{Y:[[[.9,.6]],[[-1.6,3.2]]]}});
+ LV({kind:'run',cat:'Live: power kickout',form:'dip',front:'o30n',fn:'Over',call:'Pistol Dip Lt <b>11</b> · Y off the ball',src:F(6,4),pre:'You’re the playside Y on 11, off the ball. Tap Snap. The play stops after the first steps.',q:'Tap who you kick out.',tgt:'AA',
+  why:'Off the ball on 10/11: step through the inside hip of the PST and kick out the C gap defender through his inside number.',
+  d:{AA:[[[.4,-.4]]],W:[[[-.6,-.4]]],M:[[[-1,-.4]]]},o:{Y:[[[1,.9]],[[.4,1.3]]]}});
+}
 // ===== FULL REP: one play start to finish, built on each live play
 LIVE.forEach((s,k)=>{
   const nm=FMQ[s.form],base={form:s.form,front:s.front,fn:s.fn,chain:k,me:s.me};let P,I;
@@ -654,6 +795,14 @@ LIVE.forEach((s,k)=>{
   PACKS.i1.reps.push(Object.assign({},base,I,{cat:'Full rep 3/4 · Point and ID',step:3}));
   PACKS.i1.reps.push(Object.assign({},s,{cat:'Full rep 4/4 · Live read',chain:k,step:4}));
 });
+
+// ===== MIRROR: every 30/40 rep also runs to the left as 31/41 (Coach: same look, opposite way)
+{const MP={};[[10,11],[12,13],[14,15],[20,21],[24,25],[30,31],[34,35],[40,41],[48,49],[96,97],[130,131]].forEach(([e,o])=>{MP[e]=''+o;MP[o]=''+e});const MRX=new RegExp('(?<![\\/\\d+−-])\\b('+Object.keys(MP).join('|')+')\\b(?!\\/)','g');const SW=t=>typeof t!=='string'?t:t.replace(/\b(Rt|Lt)\b/g,m=>m==='Rt'?'Lt':'Rt').replace(/to the (left|right)/g,(m,d)=>'to the '+(d==='left'?'right':'left')).replace(MRX,m=>MP[m]);
+ const is34=q=>!q.noField&&new RegExp(MRX.source).test((q.call||'').replace(/<[^>]+>/g,''));
+ const R=PACKS.i1.reps,mch=new Set(R.filter(q=>q.chain!=null&&is34(q)).map(q=>q.chain)),add=[];
+ R.forEach(q=>{if(q.chain!=null?!mch.has(q.chain):!is34(q))return;
+  const m=JSON.parse(JSON.stringify(q));m.mir=true;['call','q','pre','why'].forEach(k=>m[k]=SW(m[k]));m.opts=(m.opts||[]).map(SW);if(m.chain!=null)m.chain='m'+m.chain;add.push(m)});
+ R.push(...add);}
 
 const $=id=>document.getElementById(id);
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -683,7 +832,7 @@ function draw(){
   // Two true-scale views: box reps zoom to the tackle box, pass and coverage reps show the full field.
   const full=lk.view?lk.view==='full':['Pass game','Coverage'].includes(lk.cat);
   const xm=full?19:10.5,y0=-7,y1=full?15.5:8.5,k1=(W-8)/(2*xm),cx=W/2;
-  const X=x=>cx+x*k1,inView=(x,y)=>Math.abs(x)<=xm+.3&&y<=y1-.6;
+  const MS=lk.mir?-1:1,X=x=>cx+MS*x*k1,inView=(x,y)=>Math.abs(x)<=xm+.3&&y<=y1-.6;
   const sy=(H-8)/(y1-y0),Y=y=>H-4-(y-y0)*sy;
   const r=Math.max(full?9:11,Math.min(full?12:17,k1*.5,sy*.66)),fs=r>11?13:11,lfs=l=>Math.max(9,Math.round(r*(l.length>1?.72:.9)));
   const tap=lk.type==='tap',hide=tap&&S.phase!=='fb',defs=FR[lk.front]||[];
@@ -694,7 +843,7 @@ function draw(){
   for(let y=-5;y<=10;y+=5)g+=`<line x1="0" x2="${W}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--chalk)" stroke-opacity=".25" stroke-width="1.5"/>`;
   g+=`<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#7fc4ff" stroke-width="2.5" stroke-dasharray="9 6"/>`;
   // shading on the offense: which half of each blocker a lineman is on
-  const shade={};if(!(lv>0))defs.forEach(d=>{if(d[5])shade[d[5]]=d[6]});
+  const shade={};if(!(lv>0))defs.forEach(d=>{if(d[5])shade[d[5]]=lk.mir?({L:'R',R:'L'}[d[6]]||d[6]):d[6]});
   // trails: the Y's path in lime, defenders' paths in faint red
   if(lv>0){
     const trail=(sp,x,y,col,w,op)=>{if(!sp)return;const pts=[];for(let k=0;k<=24;k++){const[a,b]=lpos(sp,x,y,lv*k/24);pts.push(`${X(a).toFixed(1)},${Y(b).toFixed(1)}`)}g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="6 5" opacity="${op}"/>`};
@@ -711,7 +860,7 @@ function draw(){
   defs.forEach(([l,x,y,f,blz],i)=>{
     if(live)[x,y]=lpos(dSpec(lk,l,defs[i]),x,y,lv);
     if(!inView(x,y))return;
-    const ff0=hide&&f==='p'?'':f,ff=ff0==='p'&&x<0?'y':ff0,dlm=!!defs[i][5];
+    const ff0=hide&&f==='p'?'':f,ff=ff0==='p'&&MS*x<0?'y':ff0,dlm=!!defs[i][5];
     const fill=ff==='p'?'var(--pt)':ff==='y'?'var(--alt)':ff==='z'?'#e5a9a2':'var(--def)',ink=ff?'#14234b':'#fff';
     const rr=r;
     if((tap||live)&&lk.ti!=null&&S.phase==='fb'&&(i===lk.ti||i===S.tapPick))g+=`<circle cx="${X(x)}" cy="${Y(y)}" r="${rr+6}" fill="none" stroke="${i===lk.ti?'var(--ok)':'var(--bad)'}" stroke-width="4"/>`;
@@ -730,7 +879,7 @@ function stats(){
 }
 function show(live){
   const lk=cur();document.querySelector('.board').hidden=!!lk.noField;
-  $('tag').textContent=lk.cat;$('meKey').textContent=lk.me||'Y';$('call').innerHTML=(lk.hideForm||lk.noField)?lk.call:`${lk.call}<br><span style="color:var(--mute)">${FM[lk.form].n} · vs ${lk.fn}</span>`;$('q').textContent=lk.type==='live'?lk.pre:lk.q;
+  $('tag').textContent=lk.cat;$('meKey').textContent=lk.me||'Y';$('call').innerHTML=(lk.hideForm||lk.noField)?lk.call:`${lk.call}<br><span style="color:var(--mute)">${lk.mir?FM[lk.form].n.replace(/\b(Rt|Lt)\b/,m=>m==='Rt'?'Lt':'Rt'):FM[lk.form].n} · vs ${lk.fn}</span>`;$('q').textContent=lk.type==='live'?lk.pre:lk.q;
   const isTap=lk.type==='tap',isLive=lk.type==='live';
   const order=shuffle(lk.opts.map((_,i)=>i));
   $('opts').innerHTML=order.map((k,n)=>`<button class="opt" data-k="${k}" ${live?'':'disabled'}><kbd>${n+1}</kbd><span></span></button>`).join('');
