@@ -278,7 +278,7 @@ const PACKS={i1:{name:'Install 1 + Fall Camp',reps:[
  Q('Reaction','dare','og40','Over G','Under Dare Rt <b>40</b> · GONE call','GONE call. The end crosses your face. What now?',
   ['Nothing changes, you are gone to the next piece','Pass him to the tackle, climb to the +1','Take him, he crossed your face','Stop and wall him off'],'On GONE the end’s movement doesn’t matter. You are gone to the next piece.','Coach’s rule'),
  Q('Reaction','dare','og40','Over G','Under Dare Rt <b>40</b> · GONE call','GONE call. The end engages you and works outside. What now?',
-  ['Nothing changes, you are gone to the next piece','Ride him outside','Pass him to the tackle, climb to the +1','Reach him back inside'],'On GONE the end’s movement doesn’t matter. You are gone to the next piece.','Coach’s rule'),
+  ['The tackle takes the end, you take the +1','Ride him outside','Stay on him and wash him','Reach him back inside'],'GONE: the tackle takes the end, you take the +1.','Coach’s rule'),
  Q('Combo call','dare','o40','Over','Under Dare Rt <b>40</b>','Base 40 vs Over. What call ties the playside tackle and Y together?',
   ['TOE','TIE','GOT','COG'],'Base 40 card vs Over shows TOE on the tackle and Y, COG inside, BASE and BS C backside.','p. 7'),
  Q('Assignment','dare','o40','Over','Under Dare Rt <b>40</b> · you are the H','You are the backside H on 40. What is your assignment?',
@@ -548,14 +548,14 @@ const LIVE=[
   pre:'You’re on the seam. The backer is inside of you. Tap Snap.',q:'He’s working in to get hands on you. Which way do you win?',
   opts:['Win outside, get to +2 on the hash','Release inside, under him','Sit in front of him','Stop and block him'],
   why:'On Vet you win outside: get outside of him and get to +2 on the hash. Look for the ball once you clear him.',
-  d:{W:[[[-.8,-1.3]],[[-2.4,1.5],[-2.8,6]]],M:[[[0,2]]]},
-  o:{Y:[[[0,1.4]],[[-1.7,5.8],[-1.7,14.4]]]}},
+  d:{W:[[[-.8,-1.3]],[[-2.4,1.5],[-2.8,6]]],M:[[[0,2]]],F:[[[.4,1]],[[1.2,2.6]]],'$':[[[-1.2,.4]],[[-3.6,1.4]]]},
+  o:{Y:[[[0,1.4]],[[-1.7,5.8],[-1.7,14.4]]],H:[[[0,5]],[[-3,9.5],[-5,11]]]}},
  {kind:'pass',cat:'Live: beat the backer',form:'dip',front:'lbo',fn:'Backer outside',call:'Dip Lt 60 <b>Vet</b> · Thumbs Rt · Y seam',
   pre:'You’re on the seam. The backer is outside of you with his eyes on you. Tap Snap and press to your landmark.',q:'You pressed to your landmark and he’s still outside of you. Now what?',
   opts:['Slip inside onto your landmark and work up','Keep fighting outside past the numbers','Sit it down in front of him','Stop and block him'],
   why:'He’s still outside of you at your landmark, so slip inside onto it and work up. Look for the ball once you clear him.',
-  d:{W:[[[-.4,1.5],[-1.4,3.2]],[[-1.6,6]]],M:[[[0,2]]]},
-  o:{Y:[[[-.7,3],[-1.6,6.8]],[[-1.7,14.5]]]}}
+  d:{W:[[[-.4,1.5],[-1.4,3.2]],[[-1.6,6]]],M:[[[0,2]]],F:[[[.4,1]],[[1.2,2.6]]],'$':[[[-1.2,.4]],[[-3.6,1.4]]]},
+  o:{Y:[[[-.7,3],[-1.6,6.8]],[[-1.7,14.5]]],H:[[[0,5]],[[-3,9.5],[-5,11]]]}}
 ];
 // ---- Backside TE rules (Coach): C gap end crosses to B = let him go to the tackle; C gap end loops to D = sift;
 // D gap end crosses face into C = pick him up; while sifting, take whatever comes into the C gap next (-1, -2, late safety);
@@ -1077,14 +1077,19 @@ function show(live){
   if(!live){$('opts').hidden=true;$('q').hidden=true;$('clock').hidden=true}
   draw();stats();
 }
-function start(ids){
+const baseKey=q=>q._bk||(q._bk=[q.call,q.q,q.front||''].join('|').replace(/<[^>]+>/g,'').replace(/\b(Rt|Lt)\b/g,'').replace(/\b(1[0-5]|2[0-5]|3[0-5]|4[0-9]|9[67]|13[01])\b/g,m=>m.slice(0,-1)+'x'));
+let seenN={};const loadSeen=()=>{seenN=ls.get('teRT.seenN.'+(who||'anon'),{})};
+function pickDeck(idx,n){const R=reps();const sh=shuffle(idx.slice()).sort((a,b)=>(seenN[baseKey(R[a])]||0)-(seenN[baseKey(R[b])]||0));
+  const used=new Set(),out=[],rest=[];sh.forEach(i=>{const k=baseKey(R[i]);if(out.length<n&&!used.has(k)){used.add(k);out.push(i)}else rest.push(i)});
+  return shuffle(out.length<n?out.concat(rest.slice(0,n-out.length)):out)}
+function start(ids){loadSeen();
   const n=+$('reps').value,md=$('mode').value;let deck;
   if(ids)deck=ids;
   else if(md==='full'){
     const ks=shuffle([...new Set(reps().filter(q=>q.chain!=null).map(q=>q.chain))]).slice(0,n>=999?99:Math.max(1,Math.round(n/4)));
     deck=[];ks.forEach(k=>reps().map((q,i)=>[q,i]).filter(([q])=>q.chain===k).sort((a,b)=>a[0].step-b[0].step).forEach(([,i])=>deck.push(i)));
-  }else deck=shuffle(reps().map((_,i)=>i).filter(i=>modeOk(reps()[i],md))).slice(0,n);
-  if(!deck.length)deck=shuffle(reps().map((_,i)=>i).filter(i=>reps()[i].chain==null)).slice(0,n);
+  }else deck=pickDeck(reps().map((_,i)=>i).filter(i=>modeOk(reps()[i],md)),n);
+  if(!deck.length)deck=pickDeck(reps().map((_,i)=>i).filter(i=>reps()[i].chain==null),n);
   S={phase:'live',deck,i:0,score:0,streak:0,hits:0,times:[],missed:[],test:ids?'Missed reps':($('mode').options[$('mode').selectedIndex]||{text:''}).text.split(':')[0]};
   rep();
 }
@@ -1101,7 +1106,7 @@ function answer(k){
   if(ok){S.hits++;S.streak++;S.score+=100+(dur?Math.round(100*Math.max(0,1-ms/dur)):0)+10*(S.streak-1);S.times.push(ms);miss[MK()]=m.filter(x=>x!==id)}
   else{S.streak=0;S.missed.push(id);if(!m.includes(id))m.push(id)}
   ls.set('teRT.miss2',miss);
-  try{if(lk.chain==null)markDone(lk,ok);logRep(lk,k,ok,ms)}catch(e){}
+  try{if(lk.chain==null)markDone(lk,ok);const bk=baseKey(lk);seenN[bk]=(seenN[bk]||0)+1;ls.set('teRT.seenN.'+(who||'anon'),seenN);logRep(lk,k,ok,ms)}catch(e){}
   const fb=$('fb');fb.hidden=false;fb.className='fb '+(ok?'ok':'bad');
   fb.innerHTML='<strong></strong><span></span><small></small>';
   fb.querySelector('strong').textContent=ok?`Correct · ${(ms/1000).toFixed(1)} s`:(k<0?'Too slow':'Wrong');
