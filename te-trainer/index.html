@@ -397,7 +397,40 @@ function lpos(sp,x,y,t){
 // Run plays: the line fits up on the man across from it, then drives him; uncovered linemen climb.
 function pdir(lk){const m=(lk.call||'').replace(/<[^>]+>/g,'').match(/\b(\d{1,3})\b/);const odd=m&&(+m[1])%2===1;return (odd?-1:1)*(lk.mir?-1:1)}
 function dRun(lk,l,d){let sp=(lk.d&&lk.d[l])||(d[5]?[[[0,-.7]]]:null);if(!sp||!d[5]||d[5]==='Y'||sp[1])return sp;const e=sp[0][sp[0].length-1]||[0,0],dr=pdir(lk);return[sp[0],[[e[0]+dr*.45,e[1]+.75]]]}
+// Blocking straight off the install front cards (Fall Camp Practice 2 p. 8 for 30, p. 14 for 40).
+// m: [blocker, defender] one-on-one. c: [backside blocker, playside blocker, DL, backer]: both hit the DL, the backside man keeps him, the playside man climbs to the backer.
+const BLK={
+ o30:{m:[['Y','AA'],['RT','EE']],c:[['LT','LG','TT','W'],['C','RG','NN','M']]},
+ og30:{m:[['Y','AA'],['RT','EE']],c:[['LT','LG','TT','W'],['C','RG','NN','M']]},
+ o9b30:{m:[['Y','AA'],['C','NN'],['RG','M'],['RT','EE']],c:[['LT','LG','TT','W']]},
+ u30:{m:[['RG','TT'],['RT','EE']],c:[['Y','LT','AA','W'],['LG','C','NN','M']]},
+ ug30:{m:[['Y','AA'],['RT','EE']],c:[['LT','LG','NN','W'],['C','RG','TT','M']]},
+ okie30:{m:[],c:[['Y','LT','TT','W'],['LG','C','NN','M'],['RG','RT','EE','S']]},
+ oks30:{m:[],c:[['Y','LT','TT','W'],['LG','C','NN','M'],['RG','RT','EE','S']]},
+ bear30:{m:[['Y','W'],['LT','M'],['LG','AA'],['C','NN'],['RG','TT'],['RT','EE']],c:[]},
+ ok330:{m:[['Y','JJ'],['LT','TT']],c:[['LG','C','NN','W'],['RG','RT','EE','M']]},
+ o40:{m:[['H','AA'],['Y','M']],c:[['LG','C','NN',''],['RG','RT','TT','W']]},
+ og40:{m:[['H','AA'],['RT','EE'],['Y','S']],c:[['LT','LG','NN','W'],['C','RG','TT','M']]},
+ o9s40:{m:[['RG','TT']],c:[['H','LT','AA','W'],['LG','C','NN','M'],['RT','Y','EE','S']]},
+ u40:{m:[['H','AA'],['C','NN'],['Y','S']],c:[['LT','LG','TT','W'],['RG','RT','EE','M']]},
+ ug40:{m:[['H','AA'],['RT','EE'],['Y','S']],c:[['LT','LG','TT','W'],['C','RG','NN','M']]},
+ ok40:{m:[['H','JJ'],['LT','TT'],['Y','S']],c:[['LG','C','NN','W'],['RG','RT','EE','M']]},
+ oks40:{m:[['H','JJ'],['Y','$']],c:[['LT','LG','TT','W'],['C','RG','NN','M'],['RT','Y','EE','S']]},
+ bc40:{m:[['H','AA'],['LT','M'],['RG','TT'],['RT','$'],['Y','EE']],c:[['LG','C','NN','S']]}
+};
+BLK.o30n=BLK.o30;
+function blkPath(lk,l,me){
+  const B=BLK[lk.front];if(!B)return null;const fr=FR[lk.front]||[],dr=pdir(lk);
+  const D=n=>fr.find(d=>d[0]===n),at=(d,t)=>lpos(dSpec(lk,d[0],d),d[1],d[2],t);
+  for(const[o,n]of B.m){if(o!==l)continue;const d=D(n);if(!d)return null;const a=at(d,1),b=at(d,2),dl=!!d[5];
+    const p1=dl?[a[0]-me[1],a[1]-.55-me[2]]:[(a[0]-me[1])*.45,(a[1]-.55-me[2])*.35];return[[p1],[[b[0]-me[1],b[1]-.55-me[2]]]]}
+  for(const[bk,pl,n,lb]of B.c){if(l!==bk&&l!==pl)continue;const d=D(n),L=D(lb);if(!d)return null;const a=at(d,1),b=at(d,2),sx=l===bk?-.38*dr:.38*dr;
+    const p1=[a[0]+sx-me[1],a[1]-.55-me[2]];
+    if(l===bk||!L)return[[p1],[[b[0]+sx*.4-me[1],b[1]-.55-me[2]]]];
+    const e=at(L,2);return[[p1],[[e[0]-me[1],e[1]-.55-me[2]]]]}
+  return null}
 function oSpec(lk,l,key){
+  if(lk.kind==='run'&&!(lk.o&&lk.o[l])){const me=(FM[lk.form].p||[]).find(q=>q[0]===l);if(me&&(key||l==='H'||l==='Y')){const bp=blkPath(lk,l,me);if(bp)return bp}}
   if(lk.o&&lk.o[l]){const sp=lk.o[l];
     if(lk.kind==='run'&&lk.tgt&&l===(lk.me||'Y')){const fr=FR[lk.front]||[],dv=wrongFor(lk)?fr[S.wrong.pick]:fr.find(d=>d[0]===lk.tgt),me=(FM[lk.form].p||[]).find(q=>q[0]===l);
       if(dv&&me){const b=lpos(dSpec(lk,dv[0],dv),dv[1],dv[2],2);return[sp[0],[[b[0]-me[1],b[1]-.55-me[2]]]]}}
@@ -422,7 +455,7 @@ function fits(lk){
   const take=x=>{if(!gaps.length)return;let bi=0;gaps.forEach((g,i)=>{if(Math.abs(g-x)<Math.abs(gaps[bi]-x))bi=i});gaps.splice(bi,1)};
   const out={},free=[];
   fr.forEach(d=>{const l=d[0];
-    if(d[5]&&d[5]!=='Y'){take(lpos(dRun(lk,l,d),d[1],d[2],2)[0]);return}
+    if(d[5]){take(d[1]);return}
     if(lk.d&&lk.d[l]){const sp=lk.d[l],e=lpos(sp,d[1],d[2],2);if(e[1]<3||sp[1]){if(e[1]<3)take(e[0]);return}
       const s1=lpos(sp,d[1],d[2],1);free.push([l,s1[0],s1[1],d,sp]);return}
     if(d[2]<9&&Math.abs(d[1])<10)free.push([l,d[1],d[2],d,null]);});
@@ -807,7 +840,31 @@ FR.o30n=FR.o30.map(d=>d[3]==='p'?[d[0],d[1],d[2],'',...d.slice(4)]:d);
  ID('Pressure: what is HOT ZONE vs BLITZ ZONE?',['Hot Zone brings 6, Blitz Zone brings 5, zone behind both','Hot Zone brings 5, Blitz Zone brings 6','Both are man behind','Hot Zone is Cover 0'],'Hot Zone: bring 6, zone behind. Blitz Zone: bring 5, zone behind.',DI(34));
  ID('Pressure: what is SIM vs SUPER SIM?',['Sim: blitz 1, drop 1. Super Sim: blitz 2, drop 2','Sim: blitz 2, drop 1. Super Sim: blitz 3','Sim brings 6. Super Sim brings 7','Both are Cover 0'],'Sim: blitz 1, drop 1. Super Sim: blitz 2, drop 2. Zone Dog: blitz 2, drop 1.',DI(37));
  // --- Coach's rule (Dec 14): TEST call on 30/31
- R.push(Q('Reaction','dice','og30','Over G','Under Dice Lt <b>30</b> · backside Y','No C gap player, the end is in the D gap and the −2 is outside. What call can you make?',['TEST','TOE','TIE','GANG'],'On 30/31: no C gap player, the end in the D gap and the −2 outside, you can make a TEST call.','Coach’s rule'));
+ R.push(Q('Reaction','dice','og30','Over G','Under Dice Lt <b>30</b> · backside Y','Your C gap is open, the end is in the D gap and nothing else can threaten the C gap. What call can you make?',['TEST','C call with the tackle','TOE','TIE'],'Only make TEST when the C gap is open, the end is in the D gap and nothing else is going to threaten that C gap.','Coach’s rule'));
+ // --- Coach's rules (Dec 15, by voice)
+ FR.u30b=FR.u30.map(d=>d[0]==='W'?['W',-3,5]:d);FR.u30t=FR.u30.map(d=>d[0]==='W'?['W',-4,5]:d);FR.u30g=FR.u30.map(d=>d[0]==='W'?['W',-2,5]:d);FR.u30i=FR.u30.map(d=>d[0]==='W'?['W',-1,5]:d);
+ const CC=['Call C. Expect a heavy C, a strong punch from the tackle','Call C, but the tackle will be thin. Don’t expect him to get anything on it','No C. The tackle tells you no, the −1 is too far','TEST call'];
+ const CW='C call with the tackle: open B gap, a defensive end in your C gap, and the −1 no further than head up over the guard.';
+ R.push(Q('Reaction','dice','u30b','Under','Under Dice Lt <b>30</b> · backside Y','Open B gap, the end is in your C gap. The −1 (W) is in the B gap. What do you do?',CC,CW+' −1 in the B gap or over the tackle: heavier C, a stronger punch.','Coach’s rule'));
+ R.push(Q('Reaction','dice','u30t','Under','Under Dice Lt <b>30</b> · backside Y','Open B gap, the end is in your C gap. The −1 (W) is over the tackle. What do you do?',CC,CW+' −1 over the tackle or in the B gap: heavier C, a stronger punch.','Coach’s rule'));
+ R.push(Q('Reaction','dice','u30g','Under','Under Dice Lt <b>30</b> · backside Y','Open B gap, the end is in your C gap. The −1 (W) is head up on the guard. What do you do?',[CC[1],CC[0],CC[2],CC[3]],CW+' −1 head up on the guard: call C, but the tackle will be super thin in the C gap, so don’t expect him to get anything on it.','Coach’s rule'));
+ R.push(Q('Reaction','dice','u30i','Under','Under Dice Lt <b>30</b> · backside Y','Open B gap, the end is in your C gap. The −1 (W) is inside the guard. What do you do?',[CC[2],CC[1],CC[0],CC[3]],CW+' −1 inside the guard: the tackle is going to tell you no, the −1 is too far.','Coach’s rule'));
+ A('Under Dice Lt <b>30</b> · backside Y','When do you make a C call with the tackle?',['Open B gap and a defensive end in your C gap','Open C gap and the end in the D gap','Any time you’re covered','When the −1 is inside the guard'],CW,'Coach’s rule');
+ A('Under Dice Lt <b>30</b> · backside Y','When do you make a TEST call?',['Open C gap, the end in the D gap, nothing else threatening the C gap','Open B gap and the end in your C gap','Any time the end is in a 9','When the −1 is over the tackle'],'Only make TEST when the C gap is open, the end is in the D gap and nothing else is going to threaten that C gap.','Coach’s rule');
+ A('Trips Rt <b>48</b>','Plain 48 vs Over 9. What do you and the tackle do?',['You take the 9, the tackle goes to the point','You go to the point, the tackle takes the 9','You both combo the 9 to the S','You leave the 9 and arc'],'48 vs Over 9: take the 9, the tackle ends up going to the point. Coach: 48 should really carry a tag.','Coach’s rule');
+ A('Trips Rt <b>48</b> OPRAH','48 OPRAH vs Over 9. What do you do?',['Leave the first thing outside of you (he’s the pitch key) and go to the point','Take the 9','Kick out the 9','Arc to the alley'],'48 OPRAH is the option tag: it leaves the first thing outside of you. Vs Over 9 that end is the pitch key, so you go to the point.','Coach’s rule');
+ A('Trips Rt <b>48</b>','48 vs Over. What do the guard and tackle do, and where do you go?',['Guard and tackle combo the 3 technique to the −1, you go up to the point','Guard and tackle combo to the point, you take the 3','You and the tackle TIE the end','You kick out the end'],'48 vs Over: guard–tackle combo the 3 technique to the −1. The Y goes up to the point.','Coach’s rule');
+ A('<b>48 BOLT</b>','On 38 or 48 BOLT, who combos to the point on the front side?',['48: tackle and TE combo to the point. 38: guard and tackle','48: guard and tackle. 38: tackle and TE','Center and guard on both','Nobody, it’s man'],'BOLT: frontside combo to the point. 48 (to the TE): tackle–TE combo. 38 (away from the TE): guard–tackle combo.','Coach’s rule');
+ A('<b>48 BOLT</b>','You’re the backside TE on BOLT. What do you do?',['Pull like WHAM, get the next piece outside the tackle','Zone BS C gap','Seal hinge','Sift to the −2'],'BOLT: the backside TE pulls, almost like WHAM, and gets the next piece outside the tackle.','Coach’s rule');
+ A('<b>48 BOLT</b>','Backside TE pulling on BOLT. The end is the first thing outside the tackle. Who do you get?',['Kick out the end','Go up to the +1','Log the end','Take the point'],'BOLT puller: kick out the end if he is the first thing outside the tackle. Otherwise, go up to the +1.','Coach’s rule');
+ A('<b>48 BOLT</b>','Backside TE pulling on BOLT. The end is not outside the tackle. Who do you get?',['Go up to the +1','Kick out the end','Take the point','Turn back on the −1'],'BOLT puller: kick out the end only if he is the first thing outside the tackle. Otherwise, up to the +1.','Coach’s rule');
+ A('Dice Lt <b>24</b> · Counter','2nd puller on counter. The 1st puller logs the end. What do you do?',['Wrap outside the log','Turn up inside the log','Kick out the next man','Stop and seal'],'2nd puller: if you get a clean read on the log, wrap outside. Only force yourself inside if the read isn’t clean.','Coach’s rule');
+ A('Trips Rt Snug <b>Rake</b>','Trips Rt Snug RAKE. You’re the TE. What do you do?',['Pull for the corner, or whatever shows up first','Pin the end','Go down to the point','Pull for whatever is inside'],'Coach: on Plow/Rake we are usually the first puller. H pins the end, Z goes down to the next backer (usually the point), TE pulls for the corner or whatever shows first, the tackle pulls for whatever is inside.','Coach’s rule');
+ A('Trips Rt Snug <b>Rake</b>','Trips Rt Snug RAKE. What do the H and Z do?',['H pins the end, Z goes down to the next backer (usually the point)','Z pins the end, H cracks the corner','Both pull','H arcs, Z blocks the corner'],'Rake: H pins the end, Z goes down to the next backer, usually the point.','Coach’s rule');
+ A('Trips Rt Snug <b>Rake</b>','Trips Rt Snug RAKE. What does the tackle do?',['Pulls for whatever is inside of the TE','Pulls for the corner','Base blocks the 3','Down blocks'],'Rake: the tackle pulls for whatever is inside of us. The TE pulls for the corner or whatever shows first.','Coach’s rule');
+ A('Dice Lt <b>24</b>','Inline TE on 24. He’s in a 6. What do you do?',['Leave him and go out to the D gap player','Down on him','Base him','Tray with the tackle'],'Regular 24 vs a 6: leave him, go out to the D gap player. You only go down on a DOWN call.','Coach’s rule');
+ A('Dice Lt <b>24</b> · DOWN call','24 with a DOWN call. Who do you take?',['Whatever is head up to inside of you (the C gap)','The D gap player','The +1','The 9 technique'],'DOWN call: take whatever is head up to inside of you, whatever is in that C gap. No B gap player: follow your TRAY rules.','Coach’s rule');
+ A('Dice Lt <b>24</b> · DOWN call','DOWN call, and there is no B gap player. What do you follow?',['TRAY rules: tray with the tackle, if there’s no GAPS or BACK BACK call from the line','Go to the +1','Arc to the D gap','Pull'],'No B gap player on a DOWN call: tray with the tackle, as long as the line didn’t make a GAPS or BACK BACK call.','Coach’s rule');
  // --- tap reps on the field
  const TP=(form,front,fn,call,q,who,why,src,me)=>{const ti=FR[front].findIndex(d=>d[0]===who);R.push(Object.assign({type:'tap',cat:'Tap: your man',form,front,fn,call,q,opts:[],ti,why,src},me?{me}:{}))};
  TP('dice','o30','Over','Under Dice Lt <b>34</b> · backside Y','Backside Y on 34. Tap who you block.','AA','He’s in your C gap. Versus a C gap player, lead PS number on him.',F(3,7));
