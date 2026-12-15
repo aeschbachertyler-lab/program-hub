@@ -450,7 +450,7 @@ function blkPath(lk,l,me){
 function oSpec(lk,l,key){
   if(lk.kind==='run'&&!(lk.o&&lk.o[l])){const me=(FM[lk.form].p||[]).find(q=>q[0]===l);if(me&&(key||l==='H'||l==='Y')){const bp=blkPath(lk,l,me);if(bp)return bp}}
   if(lk.o&&lk.o[l]){const sp=lk.o[l];
-    if(lk.kind==='run'&&lk.tgt&&l===(lk.me||'Y')){const fr=FR[lk.front]||[],dv=wrongFor(lk)?fr[S.wrong.pick]:fr.find(d=>d[0]===lk.tgt),me=(FM[lk.form].p||[]).find(q=>q[0]===l);
+    if(lk.kind==='run'&&lk.tgt&&l===(lk.me||'Y')&&!(lk.oEd&&lk.oEd[l])){const fr=FR[lk.front]||[],dv=wrongFor(lk)?fr[S.wrong.pick]:fr.find(d=>d[0]===lk.tgt),me=(FM[lk.form].p||[]).find(q=>q[0]===l);
       if(dv&&me){const b=lpos(dSpec(lk,dv[0],dv),dv[1],dv[2],2);return[sp[0],[[b[0]-me[1],b[1]-.55-me[2]]]]}}
     return sp}
   const run=lk.kind==='run';
@@ -1256,35 +1256,42 @@ function progress(){const el=$('prog');if(!who){el.hidden=true;return}
 // and drag players on the diagram. Edits save to the artifact's database (everyone on the Claude link sees them) and Claude bakes them into the GitHub copy.
 const canEdit=()=>who==='Coach Ash';
 function applyEdit(q,e){
-  if(!q._orig)q._orig={q:q.q,opts:(q.opts||[]).slice(),why:q.why,front:q.front,form:q.form,ti:q.ti,tgt:q.tgt};
+  if(!q._orig)q._orig={q:q.q,opts:(q.opts||[]).slice(),why:q.why,front:q.front,form:q.form,ti:q.ti,tgt:q.tgt,o:q.o?JSON.parse(JSON.stringify(q.o)):undefined,d:q.d?JSON.parse(JSON.stringify(q.d)):undefined};
   const o=q._orig;q.q=o.q;q.opts=o.opts.slice();q.why=o.why;q.front=o.front;q.form=o.form;q.ti=o.ti;q.tgt=o.tgt;q.hidden=false;
+  q.o=o.o?JSON.parse(JSON.stringify(o.o)):undefined;q.d=o.d?JSON.parse(JSON.stringify(o.d)):undefined;q.oEd={};
   if(!e)return;
   if(e.q!=null)q.q=e.q;if(e.opts)q.opts=e.opts.slice();if(e.why!=null)q.why=e.why;q.hidden=!!e.del;
   if(e.pos&&q.front&&FR[o.front]){const pd=e.pos.d||{},po=e.pos.o||{};
     if(Object.keys(pd).length){const k=o.front+'@'+qid(q);FR[k]=FR[o.front].map(d=>pd[d[0]]?[d[0],pd[d[0]][0],pd[d[0]][1],...d.slice(3)]:d);q.front=k}
     if(Object.keys(po).length&&FM[o.form]){const k=o.form+'@'+qid(q);FM[k]={n:FM[o.form].n,p:FM[o.form].p.map(p=>po[p[0]]?[p[0],po[p[0]][0],po[p[0]][1],...p.slice(3)]:p)};q.form=k}}
+  if(e.mv){const mo=e.mv.o||{},md=e.mv.d||{};
+    Object.entries(mo).forEach(([l,s])=>{q.o=q.o||{};q.o[l]=s;q.oEd[l]=1});
+    Object.entries(md).forEach(([l,s])=>{q.d=q.d||{};q.d[l]=s})}
   if(e.tgt&&q.front){const i=FR[q.front].findIndex(d=>d[0]===e.tgt);if(i>=0){q.ti=i;if(q.type==='live')q.tgt=e.tgt}}
 }
 function applyAllEdits(){const all=PACKS.i1.reps;all.forEach(q=>{const e=EDITS[qid(q)];if(e||q._orig)applyEdit(q,e)});try{FITC.clear()}catch(x){}}
 async function loadDbEdits(){if(!fdb)return;try{const s=await fdb.collection('edits').get();s.docs.forEach(d=>{EDITS[d.id]=d.data()});applyAllEdits();refreshModes();progress()}catch(x){}}
 function openEditor(i){
-  if(i<0)return;S={phase:'edit',deck:[i],i:0,score:0,streak:0,hits:0,times:[],missed:[]};LV_T=0;
+  if(i<0)return;S={phase:'edit',deck:[i],i:0,score:0,streak:0,hits:0,times:[],missed:[],edT:0};LV_T=0;
   const q=reps()[i],id=qid(q),e=JSON.parse(JSON.stringify(EDITS[id]||{}));S.ed={id,e};
   show(false);$('setup').hidden=true;$('keyList').hidden=true;$('q').textContent=q.q;$('opts').hidden=true;$('quit').hidden=true;$('go').textContent='Back to setup';
   const isTap=q.ti!=null&&!(q.opts&&q.opts.length),ed=$('editor');ed.hidden=false;
   const defs=FR[q.front]||[];
   ed.innerHTML=`<div class="hint">${q.noField?'Text-only rep.':'Drag any player on the field to move him. '}Changes go live when you tap Save.</div>
+   ${q.type==='live'?`<div class="hint"><b>Moving players:</b> pick a moment, then drag players to where they are at that moment.</div><div class="btns" id="edM"><button type="button" data-t="0">Line-up</button><button type="button" class="g" data-t="1">At the freeze</button><button type="button" class="g" data-t="2">End of play</button><button type="button" class="g" id="edPlay">▶ Preview motion</button></div>`:''}
    <label>Question<textarea id="edQ"></textarea></label>
    ${isTap?`<label>Right answer (who to tap)<select id="edT">${defs.map(d=>`<option>${d[0]}</option>`).join('')}</select></label>`:
    `<div class="hint">Answers. Pick the right one.</div>${q.opts.map((_,k)=>`<div class="op"><input type="radio" name="edR" value="${k}" ${k===0?'checked':''} aria-label="Right answer"><input type="text" class="edO"></div>`).join('')}`}
    <label>Why (shown after the rep)<textarea id="edW"></textarea></label>
    <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="edH" style="width:20px;height:20px"> Hide this rep from players</label>
-   <div class="btns"><button type="button" id="edS">Save</button><button type="button" class="g" id="edP">Reset positions</button><button type="button" class="g" id="edX">Undo all my edits to this rep</button><button type="button" class="g" id="edR2">▶ Run this rep</button><button type="button" class="g" id="edC">Close</button></div>
+   <div class="btns"><button type="button" id="edS">Save</button><button type="button" class="g" id="edP">Reset positions and motion</button><button type="button" class="g" id="edX">Undo all my edits to this rep</button><button type="button" class="g" id="edR2">▶ Run this rep</button><button type="button" class="g" id="edC">Close</button></div>
    <div id="edMsg" class="hint"></div>`;
   $('edQ').value=q.q;$('edW').value=q.why||'';$('edH').checked=!!q.hidden;
   if(isTap){const cur=defs[q.ti];if(cur)$('edT').value=cur[0]}else ed.querySelectorAll('.edO').forEach((inp,k)=>inp.value=q.opts[k]);
   $('edS').onclick=()=>saveEdit(q);
-  $('edP').onclick=()=>{delete S.ed.e.pos;const ee=S.ed.e;applyEdit(q,Object.keys(ee).length?ee:null);FITC.clear();draw()};
+  S.edT=0;const ms=$('edM');if(ms){ms.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.edT=+b.dataset.t;LV_T=S.edT;ms.querySelectorAll('[data-t]').forEach(x=>x.className=x===b?'':'g');draw()});
+    $('edPlay').onclick=()=>{cancelAnimationFrame(raf);const st=performance.now();const f=()=>{const p=Math.min(1,(performance.now()-st)/2600);LV_T=2*p;draw();if(p<1)raf=requestAnimationFrame(f);else{LV_T=S.edT;setTimeout(draw,600)}};raf=requestAnimationFrame(f)}}
+  $('edP').onclick=()=>{delete S.ed.e.pos;delete S.ed.e.mv;const ee=S.ed.e;applyEdit(q,Object.keys(ee).length?ee:null);FITC.clear();draw()};
   $('edX').onclick=()=>{S.ed.e={};saveEdit(q,true)};
   $('edC').onclick=closeEditor;
   $('edR2').onclick=()=>{const i=reps().indexOf(q);$('editor').hidden=true;start([i])};
@@ -1308,11 +1315,19 @@ function saveEdit(q,clear){
 // drag players in the editor
 {let drag=null;const toField=ev=>{const b=fig.getBoundingClientRect(),px=ev.clientX-b.left,py=ev.clientY-b.top;return[(px-DV.cx)/(DV.MS*DV.k1),DV.y0+(DV.H-4-py)/DV.sy]};
  fig.addEventListener('pointerdown',ev=>{if(S.phase!=='edit'||!DV)return;const q=cur(),[x,y]=toField(ev);let best=null;
-  (FR[q.front]||[]).forEach(d=>{const dd=Math.hypot(d[1]-x,d[2]-y);if(dd<1.4&&(!best||dd<best.dd))best={t:'d',l:d[0],dd}});
-  (FM[q.form].p||[]).forEach(p=>{const dd=Math.hypot(p[1]-x,p[2]-y);if(dd<1.4&&(!best||dd<best.dd))best={t:'o',l:p[0],dd}});
+  const T=q.type==='live'?(S.edT||0):0;
+  (FR[q.front]||[]).forEach(d=>{const[a,b]=T?lpos(dSpec(q,d[0],d),d[1],d[2],T):[d[1],d[2]];const dd=Math.hypot(a-x,b-y);if(dd<1.4&&(!best||dd<best.dd))best={t:'d',l:d[0],dd,s:[d[1],d[2]],sp:()=>dSpec(q,d[0],d)}});
+  (FM[q.form].p||[]).forEach(p=>{const[a,b]=T?lpos(oSpec(q,p[0],p[4]),p[1],p[2],T):[p[1],p[2]];const dd=Math.hypot(a-x,b-y);if(dd<1.4&&(!best||dd<best.dd))best={t:'o',l:p[0],dd,s:[p[1],p[2]],sp:()=>oSpec(q,p[0],p[4])}});
+  if(best)best.T=T;
   if(!best)return;drag=best;fig.setPointerCapture(ev.pointerId);ev.preventDefault()});
  fig.addEventListener('pointermove',ev=>{if(!drag||S.phase!=='edit')return;const q=cur(),[x,y]=toField(ev),X=Math.round(x*10)/10,Y=Math.round(y*10)/10;
-  const e=S.ed.e;e.pos=e.pos||{d:{},o:{}};e.pos.d=e.pos.d||{};e.pos.o=e.pos.o||{};e.pos[drag.t][drag.l]=[X,Y];applyEdit(q,e);FITC.clear();draw()});
+  const e=S.ed.e;
+  if(!drag.T){e.pos=e.pos||{d:{},o:{}};e.pos.d=e.pos.d||{};e.pos.o=e.pos.o||{};e.pos[drag.t][drag.l]=[X,Y]}
+  else{const sp=drag.sp()||[[[0,0]]],[sx,sy]=drag.s,p1=lpos(sp,sx,sy,1),p2=lpos(sp,sx,sy,2);
+    const n1=drag.T===1?[X,Y]:p1,n2=drag.T===2?[X,Y]:(drag.T===1&&Math.hypot(p2[0]-p1[0],p2[1]-p1[1])<.05?[X,Y]:p2);
+    const r=v=>Math.round(v*10)/10;e.mv=e.mv||{o:{},d:{}};e.mv[drag.t]=e.mv[drag.t]||{};
+    e.mv[drag.t][drag.l]=[[[r(n1[0]-sx),r(n1[1]-sy)]],[[r(n2[0]-sx),r(n2[1]-sy)]]]}
+  applyEdit(q,e);FITC.clear();draw()});
  const end=()=>{drag=null};fig.addEventListener('pointerup',end);fig.addEventListener('pointercancel',end);
  fig.style.touchAction='pan-y';}
 function showWho(){$('intro').hidden=true;$('who').hidden=false;document.querySelector('main.game').hidden=true;document.querySelector('.bar').hidden=true;document.querySelector('.stats').hidden=true;window.scrollTo({top:0})}
