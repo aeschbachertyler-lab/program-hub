@@ -440,7 +440,8 @@ BLK.o30n=BLK.o30;
 function blkPath(lk,l,me){
   const B=lk.blk||BLK[lk.front];if(!B)return null;const fr=FR[lk.front]||[],dr=pdir(lk);
   const D=n=>fr.find(d=>d[0]===n),at=(d,t)=>lpos(dSpec(lk,d[0],d),d[1],d[2],t);
-  for(const[o,n]of B.m){if(o!==l)continue;const d=D(n);if(!d)return null;const a=at(d,1),b=at(d,2),dl=!!d[5];
+  for(const[o,n,how]of B.m){if(o!==l)continue;const d=D(n);if(!d)return null;const a=at(d,1),b=at(d,2),dl=!!d[5];
+    if(how==='pull')return[[[(b[0]-me[1])*.75,-.9]],[[b[0]-me[1],b[1]-.55-me[2]]]];
     const p1=dl?[a[0]-me[1],a[1]-.55-me[2]]:[(a[0]-me[1])*.45,(a[1]-.55-me[2])*.35];return[[p1],[[b[0]-me[1],b[1]-.55-me[2]]]]}
   for(const[bk,pl,n,lb]of B.c){if(l!==bk&&l!==pl)continue;const d=D(n),L=D(lb);if(!d)return null;const a=at(d,1),b=at(d,2),sx=l===bk?-.38*dr:.38*dr;
     const p1=[a[0]+sx-me[1],a[1]-.55-me[2]];
@@ -457,6 +458,9 @@ function oSpec(lk,l,key){
   if(run&&key&&key!=='Y'){const ol=OL.find(o=>o[4]===key),fr=FR[lk.front]||[],dv=fr.find(d=>d[5]===key);
     if(ol&&dv){const sp=dRun(lk,dv[0],dv),a=lpos(sp,dv[1],dv[2],1),b=lpos(sp,dv[1],dv[2],2);return[[[a[0]-ol[1],a[1]-.55-ol[2]]],[[b[0]-ol[1],b[1]-.55-ol[2]]]]}
     const dr=pdir(lk);return[[[dr*.35,.8]],[[dr*.9,2.3]]]}
+  if(!run&&key&&key!=='Y'){const ol=OL.find(o=>o[4]===key),fr=FR[lk.front]||[],dv=fr.find(d=>d[5]===key);
+    if(ol&&dv){const a=lpos(dSpec(lk,dv[0],dv),dv[1],dv[2],1),b=lpos(dSpec(lk,dv[0],dv),dv[1],dv[2],2);return[[[a[0]-ol[1],a[1]-.55-ol[2]]],[[b[0]-ol[1],b[1]-.55-ol[2]]]]}
+    if(ol){const dl=fr.filter(d=>d[5]&&d[5]!=='Y').sort((p,q)=>Math.abs(p[1]-ol[1])-Math.abs(q[1]-ol[1]))[0],sx=dl?Math.sign(dl[1]-ol[1])*.5:0;return[[[0,-.9]],[[sx,-1.1]]]}}
   if(key&&key!=='Y')return[[[0,run?.5:-.6]]];
   if(l==='Q')return run?[[[.4,-1.2]]]:[[[0,-4.5]]];
   if(l==='T'){const dr=pdir(lk);return run?[[[1.5*dr,2.5]],[[2.5*dr,4.5]]]:[[[-1.5,1]]]}
@@ -490,7 +494,7 @@ function carrierEnd(lk){const c=(FM[lk.form].p||[]).find(q=>q[0]===(lk.carrier||
 function dSpec(lk,l,d){
   if(wrongFor(lk)&&d===(FR[lk.front]||[])[lk.ti]){const base=dSpec0(lk,l,d)||[[[0,0]]],e=carrierEnd(lk);if(e)return[base[0],[[e[0]-d[1],e[1]+.45-d[2]]]]}
   return dSpec0(lk,l,d)}
-function dSpec0(lk,l,d){if(lk.kind==='run'&&d[5]&&d[5]!=='Y')return dRun(lk,l,d);if(lk.kind==='run'){const f=fits(lk)[l];if(f)return f}if(lk.d&&lk.d[l])return lk.d[l];if(d[5])return[[[0,lk.kind==='run'?-.7:-1.4]]];return null}
+function dSpec0(lk,l,d){if(lk.kind==='run'&&d[5]&&d[5]!=='Y')return dRun(lk,l,d);if(lk.kind==='run'){const f=fits(lk)[l];if(f)return f}if(lk.d&&lk.d[l])return lk.d[l];if(d[5])return lk.kind==='run'?[[[0,-.7]]]:[[[0,-.8]],[[0,-1.1]]];return null}
 function animate(a,b,ms,done){
   cancelAnimationFrame(raf);const st=performance.now();if(RM)ms=1;
   const f=()=>{const p=Math.min(1,(performance.now()-st)/ms);LV_T=a+(b-a)*p;draw();if(p<1)raf=requestAnimationFrame(f);else if(done)done()};
@@ -931,7 +935,7 @@ FR.o30n=FR.o30.map(d=>d[3]==='p'?[d[0],d[1],d[2],'',...d.slice(4)]:d);
  LV({kind:'run',cat:'Live: 48 playside',form:'trips',front:'o40',fn:'Over',call:'Trips Rt <b>48</b> · TIE call',src:'Coach’s correction · '+F(8,3),pre:'You’re the playside Y on 48 and you’re covered. Tap Snap. The play stops after the first steps.',q:'You made the TIE call. Tap who you work to.',tgt:'M',
   why:'Covered on 48: TIE to the point. The PST takes the end, you’re on the point, the M. Coach: TOE would take us out.',
   d:{EE:[[[.6,-.4]]],M:[[[1.6,-.4]]],W:[[[1.6,-.4]]],S:[[[1,-.5]]]},o:{Y:[[[.9,.6]],[[-1.6,3.2]]]}});
- LV({kind:'run',cat:'Live: power kickout',form:'dip',front:'o30n',fn:'Over',call:'Pistol Dip Lt <b>11</b> · Y off the ball',src:F(6,4),pre:'You’re the playside Y on 11, off the ball. Tap Snap. The play stops after the first steps.',q:'Tap who you kick out.',tgt:'AA',
+ LV({kind:'run',cat:'Live: power kickout',form:'dip',front:'o30n',fn:'Over',call:'Pistol Dip Lt <b>11</b> · Y off the ball',blk:{m:[['C','NN'],['RT','EE'],['RG','M','pull']],c:[['LG','LT','TT','W']]},src:F(6,4),pre:'You’re the playside Y on 11, off the ball. Tap Snap. The play stops after the first steps.',q:'Tap who you kick out.',tgt:'AA',
   why:'Off the ball on 10/11: step through the inside hip of the PST and kick out the C gap defender through his inside number.',
   d:{AA:[[[.4,-.4]]],W:[[[-.6,-.4]]],M:[[[-1,-.4]]]},o:{Y:[[[1,.9]],[[.4,1.3]]]}});
 }
