@@ -76,6 +76,8 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
 .who .names button:active{transform:scale(.98)}
 .me{border:0;background:none;color:inherit;font:600 12px Inter,sans-serif;opacity:.8;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .savenote{font-size:13px;opacity:.75;margin-top:6px}
+.coachbar{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 10px}
+.coachbar button{min-height:38px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 13px Inter,sans-serif;cursor:pointer}
 .editor{display:grid;gap:10px}
 .editor label{display:grid;gap:4px;font-size:13px;font-weight:600}
 .editor textarea,.editor input[type=text],.editor select{font:15px Inter,sans-serif;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
@@ -180,6 +182,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
     </section>
     <section class="panel">
       <div class="call" id="call"></div>
+      <div class="coachbar" id="coachBar" hidden><button type="button" id="cbEdit">Edit this question</button><button type="button" id="cbShuf">Shuffle: give me a different one</button></div>
       <h2 id="q"></h2>
       <div class="clock" id="clock"><i id="bar"></i></div>
       <div class="opts" id="opts"></div>
@@ -1081,7 +1084,7 @@ function stats(){
   $('packName').textContent=PACKS[pk].name+(side==='all'?'':' · '+{run:'Run game',pass:'Pass game',other:'Terms'}[side]);
 }
 function show(live){
-  const lk=cur();document.querySelector('.board').hidden=!!lk.noField;
+  const lk=cur();try{$('coachBar').hidden=!(canEdit()&&(S.phase==='live'||S.phase==='fb'))}catch(e){$('coachBar').hidden=true}document.querySelector('.board').hidden=!!lk.noField;
   $('tag').textContent=lk.cat;$('meKey').textContent=lk.me||'Y';$('call').innerHTML=(lk.hideForm||lk.noField)?lk.call:`${lk.call}<br><span style="color:var(--mute)">${lk.mir?FM[lk.form].n.replace(/\b(Rt|Lt)\b/,m=>m==='Rt'?'Lt':'Rt'):FM[lk.form].n} · vs ${lk.fn}</span>`;$('q').textContent=lk.type==='live'?lk.pre:lk.q;
   const isTap=lk.type==='tap',isLive=lk.type==='live';
   const order=shuffle(lk.opts.map((_,i)=>i));
@@ -1129,7 +1132,7 @@ function answer(k){
   fb.querySelector('span').textContent=ok?lk.why:`${lk.opts.length?`The answer: ${lk.opts[0]}.`:`The answer: the ${FR[lk.front][lk.ti][0]}.`} ${lk.why}`;
   fb.querySelector('small').textContent=lk.src.startsWith('p.')?`Spring Install 1 · ${lk.src}`:lk.src;
   flagUI(fb,lk);
-  if(canEdit()&&lk.chain==null){const eb=document.createElement('button');eb.type='button';eb.className='flag';eb.style.marginLeft='8px';eb.textContent='Edit this rep';eb.onclick=()=>{cancelAnimationFrame(raf);openEditor(reps().indexOf(lk))};fb.appendChild(eb)}
+  if(canEdit()){$('coachBar').hidden=false;const eb=document.createElement('button');eb.type='button';eb.className='flag';eb.style.marginLeft='8px';eb.textContent='Edit this rep';eb.onclick=()=>{cancelAnimationFrame(raf);openEditor(reps().indexOf(lk))};fb.appendChild(eb)}
   if(lk.type==='tap')draw();
   if(lk.type==='live'){if(!ok&&lk.kind==='run'&&lk.ti!=null&&S.tapPick!=null&&S.tapPick!==lk.ti)S.wrong={lk,pick:S.tapPick};
     animate(1,2,lk.kind==='run'?1100:1500,()=>{rpSet(200);$('replay').hidden=false;$('fb').scrollIntoView({block:'nearest',behavior:'smooth'})})}
@@ -1317,6 +1320,12 @@ function setWho(n){who=n;ls.set('teRT.who',n);loadDone();$('editBtn').hidden=!ca
 $('names').innerHTML=ROSTER.map(n=>`<button type="button" data-n="${n}">${n}</button>`).join('')+COACHES.map(n=>`<button type="button" class="coach" data-n="${n}">${n}</button>`).join('');
 $('names').onclick=e=>{const b=e.target.closest('button');if(!b)return;setWho(b.dataset.n);if(!ls.get('teRT.seen',false))intro(true);else intro(false)};
 $('meBtn').onclick=()=>showWho();
+$('cbEdit').onclick=()=>{cancelAnimationFrame(raf);openEditor(S.deck[S.i])};
+$('cbShuf').onclick=()=>{if(!(S.phase==='live'||S.phase==='fb'))return;cancelAnimationFrame(raf);
+  const md=$('mode').value,inDeck=new Set(S.deck),cq=cur();
+  let pool=reps().map((_,i)=>i).filter(i=>!inDeck.has(i)&&(md==='full'?reps()[i].chain==null&&!reps()[i].hidden:modeOk(reps()[i],md))&&baseKey(reps()[i])!==baseKey(cq));
+  if(!pool.length)pool=reps().map((_,i)=>i).filter(i=>!inDeck.has(i)&&reps()[i].chain==null&&!reps()[i].hidden);
+  if(!pool.length)return;S.deck[S.i]=pool[Math.floor(Math.random()*pool.length)];rep()};
 $('editBtn').onclick=()=>{$('keyList').hidden=true;$('keyBtn').onclick();};
 function flush(){
   if(!outbox.length)return;
