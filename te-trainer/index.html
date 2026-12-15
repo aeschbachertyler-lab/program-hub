@@ -1175,7 +1175,7 @@ $('keyBtn').onclick=()=>{
     qs.forEach(q=>{const d=document.createElement('div');d.className='ki';
       const ans=q.opts.length?q.opts[0]:`Tap: ${FR[q.front][q.ti][0]}`;
       [['cl',`${strip(q.call)} \u00b7 ${FM[q.form].n} vs ${q.fn}`],['qq',q.q],['an',ans],['wy',q.why],['sr',q.src.startsWith('p.')?`Spring Install 1 \u00b7 ${q.src}`:q.src]].forEach(([c,t])=>{const e=document.createElement('div');e.className=c;e.textContent=t;d.appendChild(e)});
-      flagUI(d,q);if(canEdit()){const b=document.createElement('button');b.className='ed';b.type='button';b.textContent='Edit';b.onclick=()=>openEditor(reps().indexOf(q));d.appendChild(b)}kl.appendChild(d)})});
+      flagUI(d,q);{const pb=document.createElement('button');pb.className='ed';pb.type='button';pb.textContent='▶ Run this rep';pb.style.marginRight='6px';pb.onclick=()=>{$('keyList').hidden=true;$('keyBtn').textContent='See every question and answer';start([reps().indexOf(q)]);window.scrollTo({top:0,behavior:'smooth'})};d.appendChild(pb)}if(canEdit()){const b=document.createElement('button');b.className='ed';b.type='button';b.textContent='Edit';b.onclick=()=>openEditor(reps().indexOf(q));d.appendChild(b)}kl.appendChild(d)})});
   kl.hidden=false;$('keyBtn').textContent='Hide the answer key';kl.scrollIntoView({behavior:'smooth'});
 };
 $('reps').onchange=()=>{if(S.phase==='idle')stats()};
@@ -1276,7 +1276,7 @@ function openEditor(i){
    `<div class="hint">Answers. Pick the right one.</div>${q.opts.map((_,k)=>`<div class="op"><input type="radio" name="edR" value="${k}" ${k===0?'checked':''} aria-label="Right answer"><input type="text" class="edO"></div>`).join('')}`}
    <label>Why (shown after the rep)<textarea id="edW"></textarea></label>
    <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="edH" style="width:20px;height:20px"> Hide this rep from players</label>
-   <div class="btns"><button type="button" id="edS">Save</button><button type="button" class="g" id="edP">Reset positions</button><button type="button" class="g" id="edX">Undo all my edits to this rep</button><button type="button" class="g" id="edC">Close</button></div>
+   <div class="btns"><button type="button" id="edS">Save</button><button type="button" class="g" id="edP">Reset positions</button><button type="button" class="g" id="edX">Undo all my edits to this rep</button><button type="button" class="g" id="edR2">▶ Run this rep</button><button type="button" class="g" id="edC">Close</button></div>
    <div id="edMsg" class="hint"></div>`;
   $('edQ').value=q.q;$('edW').value=q.why||'';$('edH').checked=!!q.hidden;
   if(isTap){const cur=defs[q.ti];if(cur)$('edT').value=cur[0]}else ed.querySelectorAll('.edO').forEach((inp,k)=>inp.value=q.opts[k]);
@@ -1284,6 +1284,7 @@ function openEditor(i){
   $('edP').onclick=()=>{delete S.ed.e.pos;const ee=S.ed.e;applyEdit(q,Object.keys(ee).length?ee:null);FITC.clear();draw()};
   $('edX').onclick=()=>{S.ed.e={};saveEdit(q,true)};
   $('edC').onclick=closeEditor;
+  $('edR2').onclick=()=>{const i=reps().indexOf(q);$('editor').hidden=true;start([i])};
   draw();document.querySelector('.board').scrollIntoView({block:'start',behavior:'smooth'});
 }
 function closeEditor(){$('editor').hidden=true;S={phase:'idle',deck:[0],i:0,score:0,streak:0,hits:0,times:[],missed:[]};show(false);$('go').textContent='Clock in';refreshModes();progress()}
