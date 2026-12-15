@@ -1249,7 +1249,7 @@ function progress(){const el=$('prog');if(!who){el.hidden=true;return}
   const all=BANK.length,a=BANK.filter(i=>doneQ[i]).length,r=BANK.filter(i=>doneQ[i]===2).length;
   const pq=[...new Set(reps().filter(q=>q.chain==null).map(qid))],pa=pq.filter(i=>doneQ[i]).length,pr=pq.filter(i=>doneQ[i]===2).length;
   el.hidden=false;el.innerHTML=`<div><b>${who}: ${a} of ${all} answered</b> · ${r} right${a===all?' · <b>All answered</b>':''}</div><div class="pb"><i style="width:${100*a/all}%"></i></div><div class="pb"><i class="r" style="width:${100*r/all}%"></i></div><div>This pack: ${pa} of ${pq.length} answered · ${pr} right</div>`;}
-// ===== COACH EDITOR: Coach Ty can change any question, its answers, the right answer, the explanation, hide a rep,
+// ===== COACH EDITOR: Coach Ash can change any question, its answers, the right answer, the explanation, hide a rep,
 // and drag players on the diagram. Edits save to the artifact's database (everyone on the Claude link sees them) and Claude bakes them into the GitHub copy.
 const canEdit=()=>who==='Coach Ash';
 function applyEdit(q,e){
