@@ -1194,7 +1194,7 @@ const fkey=q=>{const s=(q.call+'|'+q.q+'|'+(q.front||'')+(q.mir?'|m':'')).replac
 const fans=q=>q.opts&&q.opts.length?q.opts[0]:(q.ti!=null?`Tap: ${FR[q.front][q.ti][0]}`:'');
 function fcount(){$('flagsBtn').textContent=`Flagged questions (${Object.keys(flags).length})`}
 function saveFlag(q,note){
-  const k=fkey(q),rec={call:q.call.replace(/<[^>]+>/g,''),q:q.q,answer:fans(q),src:q.src,note:String(note||'').slice(0,500),at:Date.now()};
+  const k=fkey(q),rec={call:q.call.replace(/<[^>]+>/g,''),q:q.q,answer:fans(q),src:q.src,note:String(note||'').slice(0,500),at:Date.now(),by:who||''};
   flags[k]=rec;ls.set('teRT.flags',flags);fcount();
   if(fdb){try{fdb.doc('flags/'+k).set(rec).catch(()=>{})}catch(e){}}
 }
@@ -1217,17 +1217,29 @@ function flagUI(host,q){
     host.appendChild(box);ta.focus();
   };
 }
-$('flagsBtn').onclick=()=>{
+// Every flag in one place: this phone's flags plus everyone's on the Claude link. Run one, run them all, edit, or clear.
+function findFlagged(k,f){const A=PACKS.i1.reps;let i=A.findIndex(q=>q.chain==null&&fkey(q)===k);
+  if(i<0&&f){const st=s=>String(s||'').replace(/<[^>]+>/g,'');i=A.findIndex(q=>q.chain==null&&st(q.call)===f.call&&q.q===f.q)}return i}
+function runFlagged(ids){pk='i1';side='all';$('pack').value='i1';$('side').value='all';$('flagList').hidden=true;start(ids);window.scrollTo({top:0,behavior:'smooth'})}
+$('flagsBtn').onclick=async()=>{
   const fl=$('flagList');if(!fl.hidden){fl.hidden=true;return}
-  fl.innerHTML='';const ks=Object.keys(flags);
+  const all=Object.assign({},flags);
+  if(fdb){try{const s=await fdb.collection('flags').get();s.docs.forEach(d=>{all[d.id]=Object.assign({},d.data(),all[d.id]||{})})}catch(e){}}
+  fl.innerHTML='';const ks=Object.keys(all).sort((a,b)=>(all[b].at||0)-(all[a].at||0));
   if(!ks.length){fl.innerHTML='<div class="note">Nothing flagged yet. After any rep, or in the answer key, tap “Flag: this looks wrong”.</div>';fl.hidden=false;return}
-  const body=ks.map((k,i)=>{const f=flags[k];return `${i+1}. ${f.call}\n   Q: ${f.q}\n   Game says: ${f.answer}\n   Note: ${f.note||'-'}`}).join('\n\n');
-  const send=document.createElement('a');send.className='flag on';send.style.display='inline-block';send.style.textDecoration='none';
-  send.href=`mailto:${FLAG_TO}?subject=${encodeURIComponent('Blue Collar: flagged questions')}&body=${encodeURIComponent(body)}`;
-  send.textContent=`Email these to Coach (${FLAG_TO})`;fl.appendChild(send);
-  ks.forEach(k=>{const f=flags[k],d=document.createElement('div');d.className='ki';
-    [['cl',f.call],['qq',f.q],['an','Game says: '+f.answer],['fn',f.note?'Note: '+f.note:'No note']].forEach(([c,t])=>{const e=document.createElement('div');e.className=c;e.textContent=t;d.appendChild(e)});
-    const rm=document.createElement('button');rm.type='button';rm.className='flag';rm.textContent='Remove flag';rm.onclick=()=>{unflag(k);d.remove()};d.appendChild(rm);fl.appendChild(d)});
+  const idx=ks.map(k=>findFlagged(k,all[k]));
+  const h3=document.createElement('h3');h3.textContent=`Flagged questions (${ks.length})`;fl.appendChild(h3);
+  const runAll=document.createElement('button');runAll.type='button';runAll.className='ed';runAll.style.cssText='min-height:42px;font-size:14px;margin-bottom:10px';
+  const ok=idx.filter(i=>i>=0);runAll.textContent=`▶ Run all flagged (${ok.length})`;runAll.onclick=()=>{if(ok.length)runFlagged(shuffle(ok.slice()))};fl.appendChild(runAll);
+  if(!fdb){const body=ks.map((k,i)=>{const f=all[k];return `${i+1}. ${f.call}\n   Q: ${f.q}\n   Game says: ${f.answer}\n   Note: ${f.note||'-'}`}).join('\n\n');
+    const send=document.createElement('a');send.className='flag on';send.style.cssText='display:inline-block;text-decoration:none;margin:0 0 10px 8px';
+    send.href=`mailto:${FLAG_TO}?subject=${encodeURIComponent('Blue Collar: flagged questions')}&body=${encodeURIComponent(body)}`;send.textContent='Email these to Coach';fl.appendChild(send)}
+  ks.forEach((k,n)=>{const f=all[k],i=idx[n],d=document.createElement('div');d.className='ki';
+    [['cl',f.call],['qq',f.q],['an','Game says: '+f.answer],['fn',(f.note?'Note: '+f.note:'No note')+(f.by?` · ${f.by}`:'')+(f.at?` · ${new Date(f.at).toLocaleDateString()}`:'')]].forEach(([c,t])=>{const e=document.createElement('div');e.className=c;e.textContent=t;d.appendChild(e)});
+    if(i>=0){const rb=document.createElement('button');rb.type='button';rb.className='ed';rb.style.marginRight='6px';rb.textContent='▶ Run this rep';rb.onclick=()=>runFlagged([i]);d.appendChild(rb);
+      if(canEdit()){const eb=document.createElement('button');eb.type='button';eb.className='ed';eb.style.marginRight='6px';eb.textContent='Edit';eb.onclick=()=>{pk='i1';side='all';$('pack').value='i1';$('side').value='all';fl.hidden=true;openEditor(i)};d.appendChild(eb)}}
+    else{const nf=document.createElement('div');nf.className='fn';nf.textContent='This question has since been changed or removed.';d.appendChild(nf)}
+    const rm=document.createElement('button');rm.type='button';rm.className='ed';rm.textContent=canEdit()?'Clear flag (fixed)':'Remove flag';rm.onclick=()=>{unflag(k);d.remove()};d.appendChild(rm);fl.appendChild(d)});
   fl.hidden=false;fl.scrollIntoView({behavior:'smooth'});
 };
 fcount();
