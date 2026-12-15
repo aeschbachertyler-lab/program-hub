@@ -448,10 +448,14 @@ function blkPath(lk,l,me){
     if(l===bk||!L)return[[p1],[[b[0]+sx*.4-me[1],b[1]-.55-me[2]]]];
     const e=at(L,2);return[[p1],[[e[0]-me[1],e[1]-.55-me[2]]]]}
   return null}
+// Every offensive player is found by his own name (linemen by LT/LG/C/RG/RT), never by a blank label.
+const pid=(l,key)=>l||key;
+const findMe=(lk,l,key)=>(FM[lk.form].p||[]).find(q=>key?q[4]===key&&q[0]===l:q[0]===l);
 function oSpec(lk,l,key){
-  if(lk.kind==='run'&&!(lk.o&&lk.o[l])){const me=(FM[lk.form].p||[]).find(q=>q[0]===l);if(me&&(key||l==='H'||l==='Y')){const bp=blkPath(lk,l,me);if(bp)return bp}}
-  if(lk.o&&lk.o[l]){const sp=lk.o[l];
-    if(lk.kind==='run'&&lk.tgt&&l===(lk.me||'Y')&&!(lk.oEd&&lk.oEd[l])){const fr=FR[lk.front]||[],dv=wrongFor(lk)?fr[S.wrong.pick]:fr.find(d=>d[0]===lk.tgt),me=(FM[lk.form].p||[]).find(q=>q[0]===l);
+  const nm=pid(l,key);
+  if(lk.kind==='run'&&!(lk.o&&lk.o[nm])){const me=findMe(lk,l,key);if(me&&(key||l==='H'||l==='Y')){const bp=blkPath(lk,key&&key!=='Y'&&!l?key:l,me);if(bp)return bp}}
+  if(lk.o&&lk.o[nm]){const sp=lk.o[nm];
+    if(lk.kind==='run'&&lk.tgt&&l===(lk.me||'Y')&&!(lk.oEd&&lk.oEd[nm])){const fr=FR[lk.front]||[],dv=wrongFor(lk)?fr[S.wrong.pick]:fr.find(d=>d[0]===lk.tgt),me=(FM[lk.form].p||[]).find(q=>q[0]===l);
       if(dv&&me){const b=lpos(dSpec(lk,dv[0],dv),dv[1],dv[2],2);return[sp[0],[[b[0]-me[1],b[1]-.55-me[2]]]]}}
     return sp}
   const run=lk.kind==='run';
@@ -1279,7 +1283,7 @@ function applyEdit(q,e){
   if(e.q!=null)q.q=e.q;if(e.opts)q.opts=e.opts.slice();if(e.why!=null)q.why=e.why;q.hidden=!!e.del;
   if(e.pos&&q.front&&FR[o.front]){const pd=e.pos.d||{},po=e.pos.o||{};
     if(Object.keys(pd).length){const k=o.front+'@'+qid(q);FR[k]=FR[o.front].map(d=>pd[d[0]]?[d[0],pd[d[0]][0],pd[d[0]][1],...d.slice(3)]:d);q.front=k}
-    if(Object.keys(po).length&&FM[o.form]){const k=o.form+'@'+qid(q);FM[k]={n:FM[o.form].n,p:FM[o.form].p.map(p=>po[p[0]]?[p[0],po[p[0]][0],po[p[0]][1],...p.slice(3)]:p)};q.form=k}}
+    if(Object.keys(po).length&&FM[o.form]){const k=o.form+'@'+qid(q);FM[k]={n:FM[o.form].n,p:FM[o.form].p.map(p=>po[pid(p[0],p[4])]?[p[0],po[pid(p[0],p[4])][0],po[pid(p[0],p[4])][1],...p.slice(3)]:p)};q.form=k}}
   if(e.mv){const mo=e.mv.o||{},md=e.mv.d||{};
     Object.entries(mo).forEach(([l,s])=>{q.o=q.o||{};q.o[l]=s;q.oEd[l]=1});
     Object.entries(md).forEach(([l,s])=>{q.d=q.d||{};q.d[l]=s})}
@@ -1333,7 +1337,7 @@ function saveEdit(q,clear){
  fig.addEventListener('pointerdown',ev=>{if(S.phase!=='edit'||!DV)return;const q=cur(),[x,y]=toField(ev);let best=null;
   const T=q.type==='live'?(S.edT||0):0;
   (FR[q.front]||[]).forEach(d=>{const[a,b]=T?lpos(dSpec(q,d[0],d),d[1],d[2],T):[d[1],d[2]];const dd=Math.hypot(a-x,b-y);if(dd<1.4&&(!best||dd<best.dd))best={t:'d',l:d[0],dd,s:[d[1],d[2]],sp:()=>dSpec(q,d[0],d)}});
-  (FM[q.form].p||[]).forEach(p=>{const[a,b]=T?lpos(oSpec(q,p[0],p[4]),p[1],p[2],T):[p[1],p[2]];const dd=Math.hypot(a-x,b-y);if(dd<1.4&&(!best||dd<best.dd))best={t:'o',l:p[0],dd,s:[p[1],p[2]],sp:()=>oSpec(q,p[0],p[4])}});
+  (FM[q.form].p||[]).forEach(p=>{const[a,b]=T?lpos(oSpec(q,p[0],p[4]),p[1],p[2],T):[p[1],p[2]];const dd=Math.hypot(a-x,b-y);if(dd<1.4&&(!best||dd<best.dd))best={t:'o',l:pid(p[0],p[4]),dd,s:[p[1],p[2]],sp:()=>oSpec(q,p[0],p[4])}});
   if(best)best.T=T;
   if(!best)return;drag=best;fig.setPointerCapture(ev.pointerId);ev.preventDefault()});
  fig.addEventListener('pointermove',ev=>{if(!drag||S.phase!=='edit')return;const q=cur(),[x,y]=toField(ev),X=Math.round(x*10)/10,Y=Math.round(y*10)/10;
