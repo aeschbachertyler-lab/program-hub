@@ -40,6 +40,7 @@ h1 small{display:block;font:600 13px/1.3 Inter,sans-serif;color:var(--mute);marg
 .camsw{position:absolute;top:8px;left:8px;display:flex;gap:4px;background:rgba(10,21,48,.72);border-radius:10px;padding:3px;z-index:3}
 .camsw button{border:0;border-radius:8px;padding:7px 10px;font:700 12px Inter,sans-serif;background:transparent;color:#fff;cursor:pointer}
 .camsw button.on{background:#e51937}
+.camhint{position:absolute;top:52px;left:8px;background:rgba(10,21,48,.72);color:#fff;border-radius:8px;padding:5px 9px;font:600 12px Inter,sans-serif;z-index:3;pointer-events:none}
 .cammsg{position:absolute;inset:auto 8px 8px 8px;background:rgba(10,21,48,.85);color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;z-index:3}
 .tag{position:absolute;left:8px;bottom:8px;background:rgba(10,21,48,.9);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
 .key{position:absolute;right:8px;bottom:8px;display:flex;gap:8px;background:rgba(10,21,48,.9);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
@@ -183,7 +184,8 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
     <section class="board" aria-label="Defensive front">
       <div class="fig" id="fig"></div>
       <div class="fig3" id="fig3" hidden></div>
-      <div class="camsw" id="camSw" hidden><button type="button" data-v="line">Behind the line</button><button type="button" data-v="eyes">Y's eyes</button></div>
+      <div class="camsw" id="camSw" hidden><button type="button" data-v="line">Behind the line</button><button type="button" data-v="eyes">Y's eyes</button><button type="button" id="camLook" hidden>Look ahead</button></div>
+      <div class="camhint" id="camHint" hidden>Drag to turn your head</div>
       <div class="cammsg" id="camMsg" hidden></div>
       <div class="tag" id="tag">Run</div>
       <div class="key"><span><i style="background:var(--pt)"></i><i style="background:var(--alt);margin-left:-2px"></i>Point</span><span><i style="background:var(--me);box-shadow:0 0 0 2px #fff"></i><b id="meKey" style="font-weight:600">Y</b></span></div>
@@ -1046,7 +1048,7 @@ function man(r,jer,hel,ink,label,fs,o={}){
 let DV=null;
 function draw(){
   const lk=cur(),c3=!!(S.cam&&S.phase!=='edit'&&S.phase!=='idle'&&lk.type==='live');
-  $('fig3').hidden=!c3;$('camSw').hidden=!c3;document.querySelector('.board').classList.toggle('cam',c3);if(!c3)$('camMsg').hidden=true;
+  $('fig3').hidden=!c3;$('camSw').hidden=!c3;$('camHint').hidden=!c3||!!(CAM&&(CAM.yaw||CAM.pitch))||S.phase==='fb';document.querySelector('.board').classList.toggle('cam',c3);if(!c3)$('camMsg').hidden=true;
   if(c3){CAM.view=camView();document.querySelectorAll('#camSw button').forEach(b=>b.classList.toggle('on',b.dataset.v===CAM.view));camRender(lk,LV_T,true)}
   const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
   // Two true-scale views: box reps zoom to the tackle box, pass and coverage reps show the full field.
@@ -1094,7 +1096,7 @@ function draw(){
 const ro=new ResizeObserver(draw);ro.observe(fig);
 // ===== HELMET CAM: the same live plays in 3D, seen from behind the line or through the Y's eyes.
 // Field yards map to 3D: x across, -y downfield (Z), up is Y. Loaded only when the Helmet cam test runs.
-const CAM={three:null,loading:false,r:null,scene:null,cam:null,meshes:{},repKey:'',view:'line',ray:null,tack:null};
+const CAM={three:null,loading:false,r:null,scene:null,cam:null,meshes:{},repKey:'',view:'line',ray:null,tack:null,yaw:0,pitch:0,drag:null,moved:false};
 function camView(){try{return localStorage.getItem('teRT.camView')||'line'}catch(e){return 'line'}}
 function needThree(cb){if(window.THREE){cb();return}if(CAM.loading)return;CAM.loading=true;const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';s.onload=()=>{CAM.loading=false;cb()};s.onerror=()=>{CAM.loading=false;const f3=$('fig3');if(f3)f3.dataset.err='1';const m=$('camMsg');if(m){m.hidden=false;m.textContent='The 3D view could not load. Check your connection and try again.'}};document.head.appendChild(s)}
 function labelTex(txt,fg,bg){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');if(bg){x.fillStyle=bg;x.fillRect(0,0,128,128)}x.fillStyle=fg;x.font=`800 ${txt.length>2?54:txt.length>1?70:84}px Inter,Arial,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(txt,64,70);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t}
@@ -1122,8 +1124,13 @@ function camInit(){
   const trees=new T.Mesh(new T.CylinderGeometry(110,110,26,48,1,true),new T.MeshBasicMaterial({map:tt,side:T.BackSide,fog:false}));trees.position.y=9;sc.add(trees);
   const cam=new T.PerspectiveCamera(58,1,.1,400);
   Object.assign(CAM,{r,sc,cam,ray:new T.Raycaster()});
-  r.domElement.style.cssText='display:block;width:100%;height:100%;touch-action:pan-y';
-  r.domElement.addEventListener('click',camClick);
+  r.domElement.style.cssText='display:block;width:100%;height:100%;touch-action:none;cursor:grab';
+  const el=r.domElement;
+  el.addEventListener('pointerdown',e=>{CAM.drag={x:e.clientX,y:e.clientY,yaw:CAM.yaw,pitch:CAM.pitch};CAM.moved=false;try{el.setPointerCapture(e.pointerId)}catch(x){}});
+  el.addEventListener('pointermove',e=>{const d=CAM.drag;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(!CAM.moved&&Math.hypot(dx,dy)<8)return;CAM.moved=true;el.style.cursor='grabbing';
+    const w=el.clientWidth||300;CAM.yaw=Math.max(-2.6,Math.min(2.6,d.yaw+dx/w*2.2));CAM.pitch=Math.max(-.6,Math.min(.4,d.pitch+dy/w*1.2));draw()});
+  const up=()=>{CAM.drag=null;el.style.cursor='grab'};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+  el.addEventListener('click',e=>{if(CAM.moved){CAM.moved=false;return}camClick(e)});
 }
 function camPlayer(o){const T=THREE,g=new T.Group(),M=c=>new T.MeshLambertMaterial({color:c});
   const pants=new T.Mesh(new T.BoxGeometry(.5,.55,.32),M(o.pants));pants.position.y=.95;g.add(pants);
@@ -1157,7 +1164,7 @@ function camRender(lk,lv,live){
   // keep about 78 degrees side to side, so a phone held upright still sees the whole line
   CAM.cam.fov=Math.min(96,Math.max(52,2*Math.atan(Math.tan(39*Math.PI/180)/asp)*180/Math.PI));CAM.cam.updateProjectionMatrix();
   const rk=qid(lk)+'|'+lk.front+'|'+lk.form;
-  if(rk!==CAM.repKey){Object.values(CAM.meshes).forEach(m=>CAM.sc.remove(m));CAM.meshes={};CAM.repKey=rk;if(CAM.tack){CAM.sc.remove(CAM.tack);CAM.tack=null}}
+  if(rk!==CAM.repKey){Object.values(CAM.meshes).forEach(m=>CAM.sc.remove(m));CAM.meshes={};CAM.repKey=rk;CAM.yaw=0;CAM.pitch=0;if(CAM.tack){CAM.sc.remove(CAM.tack);CAM.tack=null}}
   const P=camGather(lk,lv,live);
   P.forEach(p=>{let m=CAM.meshes[p.k];
     if(!m){const o=p.team==='o'?{jersey:p.me?0x1f3a8a:0xf4f6f0,pants:0xd6d6d6,sock:p.me?0x1f3a8a:0xe51937,helmet:p.me?0x1f3a8a:0x14234b,ink:p.me?'#ffffff':'#14234b',label:p.me?'Y':(p.label||''),face:1}
@@ -1181,6 +1188,11 @@ function camRender(lk,lv,live){
     c.position.set(y.x,2.4,-y.y+1.9);c.lookAt(y.x*.45+ax*.55,.9,-Math.max(ay,y.y+5))}
   else{const q0=(FM[lk.form].p||[]).find(p=>p[0]==='Q')||['Q',0,-5],qx=(lk.mir?-1:1)*q0[1],back=Math.max(5.5,-q0[2]+(full?4.5:3.6));
     c.position.set(qx,full?3.2:2.6,back);c.lookAt(qx*.5,full?.8:1,-(full?14:8))}
+  // turn the head: swing the look direction left/right (and a little up/down) around the eyes
+  if(CAM.yaw||CAM.pitch){const T2=THREE,dir=new T2.Vector3();c.getWorldDirection(dir);dir.applyAxisAngle(new T2.Vector3(0,1,0),CAM.yaw);
+    const flat=Math.hypot(dir.x,dir.z),pit=Math.max(-1.2,Math.min(.5,Math.atan2(dir.y,flat)+CAM.pitch));dir.set(dir.x/flat*Math.cos(pit),Math.sin(pit),dir.z/flat*Math.cos(pit));
+    c.lookAt(c.position.x+dir.x,c.position.y+dir.y,c.position.z+dir.z)}
+  const lb=$('camLook');if(lb)lb.hidden=!(CAM.yaw||CAM.pitch);
   CAM.r.render(CAM.sc,c);
 }
 function camClick(ev){
@@ -1192,7 +1204,8 @@ function camClick(ev){
   else{let best=null;ds.forEach(m=>{const p=m.position.clone();p.y=1.2;p.project(CAM.cam);const d=Math.hypot(p.x-v.x,p.y-v.y);if(d<.12&&(!best||d<best[0]))best=[d,m.userData.i]});if(best)i=best[1]}
   if(i==null)return;S.tapPick=i;answer(i===lk.ti?0:1)}
 
-document.querySelectorAll('#camSw button').forEach(b=>b.onclick=()=>{try{localStorage.setItem('teRT.camView',b.dataset.v)}catch(e){}draw()});
+document.querySelectorAll('#camSw button[data-v]').forEach(b=>b.onclick=()=>{try{localStorage.setItem('teRT.camView',b.dataset.v)}catch(e){}CAM.yaw=0;CAM.pitch=0;draw()});
+$('camLook').onclick=()=>{CAM.yaw=0;CAM.pitch=0;draw()};
 // Replay: scrub or play the whole snap after answering a live rep.
 function rpSet(v){$('rpSlide').value=v;$('rpLbl').textContent=v>=200?'End':v<=0?'Snap':v<=100?'Read':'Finish'}
 $('rpSlide').addEventListener('input',e=>{if(S.phase!=='fb'||cur().type!=='live')return;cancelAnimationFrame(raf);LV_T=+e.target.value/100;rpSet(+e.target.value);draw()});
