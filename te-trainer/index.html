@@ -35,6 +35,12 @@ h1 small{display:block;font:600 13px/1.3 Inter,sans-serif;color:var(--mute);marg
 .fig{position:relative;height:clamp(240px,38svh,340px)}
 [hidden]{display:none!important}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.board.cam .fig{height:clamp(300px,52svh,480px)}
+.fig3{position:absolute;left:0;right:0;top:0;height:clamp(300px,52svh,480px);background:#9fd0f5}
+.camsw{position:absolute;top:8px;left:8px;display:flex;gap:4px;background:rgba(10,21,48,.72);border-radius:10px;padding:3px;z-index:3}
+.camsw button{border:0;border-radius:8px;padding:7px 10px;font:700 12px Inter,sans-serif;background:transparent;color:#fff;cursor:pointer}
+.camsw button.on{background:#e51937}
+.cammsg{position:absolute;inset:auto 8px 8px 8px;background:rgba(10,21,48,.85);color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;z-index:3}
 .tag{position:absolute;left:8px;bottom:8px;background:rgba(10,21,48,.9);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
 .key{position:absolute;right:8px;bottom:8px;display:flex;gap:8px;background:rgba(10,21,48,.9);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
 .key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
@@ -176,6 +182,9 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
   <main class="game">
     <section class="board" aria-label="Defensive front">
       <div class="fig" id="fig"></div>
+      <div class="fig3" id="fig3" hidden></div>
+      <div class="camsw" id="camSw" hidden><button type="button" data-v="line">Behind the line</button><button type="button" data-v="eyes">Y's eyes</button></div>
+      <div class="cammsg" id="camMsg" hidden></div>
       <div class="tag" id="tag">Run</div>
       <div class="key"><span><i style="background:var(--pt)"></i><i style="background:var(--alt);margin-left:-2px"></i>Point</span><span><i style="background:var(--me);box-shadow:0 0 0 2px #fff"></i><b id="meKey" style="font-weight:600">Y</b></span></div>
       <div class="replay" id="replay" hidden><button type="button" id="rpPlay">▶ Play</button><input type="range" id="rpSlide" min="0" max="200" value="200" aria-label="Scrub the play"><span id="rpLbl">End</span></div>
@@ -195,7 +204,7 @@ select{width:100%;font:600 16px Inter,sans-serif;background:var(--bg);color:var(
         <div class="prog" id="prog" hidden></div>
         <label for="pack">Pack<select id="pack"></select></label>
         <label for="side">Run or pass<select id="side"><option value="all" selected>Run and pass</option><option value="run">Run game</option><option value="pass">Pass game</option><option value="other">Terms, formations, ID</option></select></label>
-        <label for="mode">Test<select id="mode"><option value="full" selected>Full rep: all four steps</option><option value="formations">Formations</option><option value="plays">Plays and assignments</option><option value="points">Points and ID</option><option value="live">Movement only: pieces move, you read</option><option value="movement">Movement: live reads and reactions</option><option value="terms">RMU terms and adjusters</option><option value="mix">Mix of everything</option><option value="unseen">Haven’t answered yet</option><option value="notright">Haven’t gotten right yet</option></select></label>
+        <label for="mode">Test<select id="mode"><option value="full" selected>Full rep: all four steps</option><option value="formations">Formations</option><option value="plays">Plays and assignments</option><option value="points">Points and ID</option><option value="cam">Helmet cam: live plays in 3D</option><option value="live">Movement only: pieces move, you read</option><option value="movement">Movement: live reads and reactions</option><option value="terms">RMU terms and adjusters</option><option value="mix">Mix of everything</option><option value="unseen">Haven’t answered yet</option><option value="notright">Haven’t gotten right yet</option></select></label>
         <div class="row2">
           <label for="secs">Tap-rep clock<select id="secs"><option value="10">10 sec</option><option value="8" selected>8 sec</option><option value="5">5 sec</option><option value="3">3 sec</option><option value="0">No clock</option></select></label>
           <label for="reps">Reps<select id="reps"><option value="10" selected>10</option><option value="20">20</option><option value="999">All</option></select></label>
@@ -1012,7 +1021,7 @@ let side='all';
   .forEach(([k,name])=>{const r=ALL.filter(q=>q.pack===k);if(r.length)PACKS[k]={name,reps:r}});}
 const RC={},reps=()=>RC[pk+side]||(RC[pk+side]=side==='all'?PACKS[pk].reps:PACKS[pk].reps.filter(q=>q.side===side)), cur=()=>reps()[S.deck[S.i]??0];
 const MK=()=>pk+'|'+side;
-const modeOk=(q,md)=>{if(q.hidden)return false;if(md==='unseen')return q.chain==null&&!doneQ[qid(q)];if(md==='notright')return q.chain==null&&doneQ[qid(q)]!==2;if(md==='live')return q.type==='live'&&q.chain==null;const g=grp(q);return g!=='full'&&(md==='mix'||md===g)};
+const modeOk=(q,md)=>{if(q.hidden)return false;if(md==='cam')return q.type==='live'&&q.chain==null;if(md==='unseen')return q.chain==null&&!doneQ[qid(q)];if(md==='notright')return q.chain==null&&doneQ[qid(q)]!==2;if(md==='live')return q.type==='live'&&q.chain==null;const g=grp(q);return g!=='full'&&(md==='mix'||md===g)};
 function refreshModes(){const R=reps(),ms=$('mode');let first=null;
   [...ms.options].forEach(o=>{const n=o.value==='full'?new Set(R.filter(q=>q.chain!=null).map(q=>q.chain)).size:R.filter(q=>modeOk(q,o.value)).length;o.hidden=o.disabled=!n;if(n&&!first)first=o.value});
   if(ms.selectedOptions[0]&&ms.selectedOptions[0].disabled)ms.value=ms.querySelector('option[value="mix"]:not([disabled])')?'mix':first;}
@@ -1036,7 +1045,10 @@ function man(r,jer,hel,ink,label,fs,o={}){
 }
 let DV=null;
 function draw(){
-  const lk=cur(),W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+  const lk=cur(),c3=!!(S.cam&&S.phase!=='edit'&&S.phase!=='idle'&&lk.type==='live');
+  $('fig3').hidden=!c3;$('camSw').hidden=!c3;document.querySelector('.board').classList.toggle('cam',c3);if(!c3)$('camMsg').hidden=true;
+  if(c3){CAM.view=camView();document.querySelectorAll('#camSw button').forEach(b=>b.classList.toggle('on',b.dataset.v===CAM.view));camRender(lk,LV_T,true)}
+  const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
   // Two true-scale views: box reps zoom to the tackle box, pass and coverage reps show the full field.
   const full=lk.view?lk.view==='full':['Pass game','Coverage'].includes(lk.cat);
   const xm=full?19:10.5,y0=-7,y1=full?15.5:8.5,k1=(W-8)/(2*xm),cx=W/2;
@@ -1080,6 +1092,107 @@ function draw(){
   fig.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${lk.fn} front vs ${lk.hideForm?'the offense':FM[lk.form].n}"><defs><clipPath id="halfL"><rect x="${-r*3}" y="${-r*3}" width="${r*3}" height="${r*6}"/></clipPath><clipPath id="halfR"><rect x="0" y="${-r*3}" width="${r*3}" height="${r*6}"/></clipPath><marker id="bh" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--def)"/></marker></defs>${g}</svg>`;
 }
 const ro=new ResizeObserver(draw);ro.observe(fig);
+// ===== HELMET CAM: the same live plays in 3D, seen from behind the line or through the Y's eyes.
+// Field yards map to 3D: x across, -y downfield (Z), up is Y. Loaded only when the Helmet cam test runs.
+const CAM={three:null,loading:false,r:null,scene:null,cam:null,meshes:{},repKey:'',view:'line',ray:null,tack:null};
+function camView(){try{return localStorage.getItem('teRT.camView')||'line'}catch(e){return 'line'}}
+function needThree(cb){if(window.THREE){cb();return}if(CAM.loading)return;CAM.loading=true;const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';s.onload=()=>{CAM.loading=false;cb()};s.onerror=()=>{CAM.loading=false;const f3=$('fig3');if(f3)f3.dataset.err='1';const m=$('camMsg');if(m){m.hidden=false;m.textContent='The 3D view could not load. Check your connection and try again.'}};document.head.appendChild(s)}
+function labelTex(txt,fg,bg){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');if(bg){x.fillStyle=bg;x.fillRect(0,0,128,128)}x.fillStyle=fg;x.font=`800 ${txt.length>2?54:txt.length>1?70:84}px Inter,Arial,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(txt,64,70);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t}
+function camInit(){
+  const T=THREE,host=$('fig3');
+  const r=new T.WebGLRenderer({antialias:true,alpha:false});r.setPixelRatio(Math.min(2,window.devicePixelRatio||1));host.appendChild(r.domElement);
+  const sc=new T.Scene();
+  // sky
+  const sk=document.createElement('canvas');sk.width=2;sk.height=256;const sx=sk.getContext('2d'),gr=sx.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#3f86d6');gr.addColorStop(.55,'#9fd0f5');gr.addColorStop(1,'#d9eefc');sx.fillStyle=gr;sx.fillRect(0,0,2,256);
+  sc.background=new T.CanvasTexture(sk);sc.fog=new T.Fog(0xbfe0f6,40,95);
+  sc.add(new T.HemisphereLight(0xeaf4ff,0x2c5a2c,.95));const sun=new T.DirectionalLight(0xffffff,.75);sun.position.set(-20,40,25);sc.add(sun);
+  // turf with 5-yard stripes, yard lines, hashes, sidelines
+  const fc=document.createElement('canvas');fc.width=1024;fc.height=1024;const g=fc.getContext('2d');const W=80,D=80,px=1024/W;
+  for(let i=0;i<D/5;i++){g.fillStyle=i%2?'#2f7a3c':'#2a7036';g.fillRect(0,i*5*px,1024,5*px)}
+  g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=3;for(let i=0;i<=D/5;i++){g.beginPath();g.moveTo((W/2-26.7)*px,i*5*px);g.lineTo((W/2+26.7)*px,i*5*px);g.stroke()}
+  g.lineWidth=2;for(let y=0;y<D;y++)for(const hx of[-6.7,6.7,-26,26]){g.beginPath();g.moveTo((W/2+hx-.5)*px,y*px);g.lineTo((W/2+hx+.5)*px,y*px);g.stroke()}
+  g.fillStyle='rgba(255,255,255,.9)';g.fillRect((W/2-26.9)*px,0,4,1024);g.fillRect((W/2+26.7)*px,0,4,1024);
+  const ft=new T.CanvasTexture(fc);ft.anisotropy=8;const fld=new T.Mesh(new T.PlaneGeometry(W,D),new T.MeshLambertMaterial({map:ft}));fld.rotation.x=-Math.PI/2;fld.position.set(0,0,-D/2+20);sc.add(fld);
+  const outer=new T.Mesh(new T.PlaneGeometry(400,400),new T.MeshLambertMaterial({color:0x245f30}));outer.rotation.x=-Math.PI/2;outer.position.y=-.02;sc.add(outer);
+  const los=new T.Mesh(new T.PlaneGeometry(53.4,.14),new T.MeshBasicMaterial({color:0x7fc4ff}));los.rotation.x=-Math.PI/2;los.position.y=.012;sc.add(los);
+  // tree line and stands around the field
+  const tc=document.createElement('canvas');tc.width=1024;tc.height=128;const tx=tc.getContext('2d');tx.fillStyle='#1f4d24';tx.fillRect(0,0,1024,128);
+  let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;for(let i=0;i<260;i++){tx.fillStyle=['#2d6b30','#3a7d36','#26592a','#47883e'][i%4];tx.beginPath();tx.arc(rnd()*1024,40+rnd()*40,14+rnd()*22,0,7);tx.fill()}
+  const tt=new T.CanvasTexture(tc);tt.wrapS=T.RepeatWrapping;tt.repeat.set(6,1);
+  const trees=new T.Mesh(new T.CylinderGeometry(110,110,26,48,1,true),new T.MeshBasicMaterial({map:tt,side:T.BackSide,fog:false}));trees.position.y=9;sc.add(trees);
+  const cam=new T.PerspectiveCamera(58,1,.1,400);
+  Object.assign(CAM,{r,sc,cam,ray:new T.Raycaster()});
+  r.domElement.style.cssText='display:block;width:100%;height:100%;touch-action:pan-y';
+  r.domElement.addEventListener('click',camClick);
+}
+function camPlayer(o){const T=THREE,g=new T.Group(),M=c=>new T.MeshLambertMaterial({color:c});
+  const pants=new T.Mesh(new T.BoxGeometry(.5,.55,.32),M(o.pants));pants.position.y=.95;g.add(pants);
+  for(const sx of[-.13,.13]){const leg=new T.Mesh(new T.BoxGeometry(.18,.72,.22),M(o.pants));leg.position.set(sx,.42,0);g.add(leg);
+    const sock=new T.Mesh(new T.BoxGeometry(.19,.3,.23),M(o.sock));sock.position.set(sx,.2,0);g.add(sock);
+    const shoe=new T.Mesh(new T.BoxGeometry(.2,.1,.32),M(0x111111));shoe.position.set(sx,.05,-.04*o.face);g.add(shoe)}
+  const jer=M(o.jersey);const torso=new T.Mesh(new T.BoxGeometry(.62,.62,.38),jer);torso.position.y=1.48;g.add(torso);
+  const pads=new T.Mesh(new T.BoxGeometry(.86,.24,.46),jer);pads.position.y=1.76;g.add(pads);
+  for(const sx of[-.45,.45]){const arm=new T.Mesh(new T.BoxGeometry(.17,.62,.2),jer);arm.position.set(sx,1.42,0);g.add(arm)}
+  const head=new T.Mesh(new T.SphereGeometry(.24,18,14),M(o.helmet));head.position.y=2.06;g.add(head);
+  const stripe=new T.Mesh(new T.BoxGeometry(.06,.05,.5),M(0xffffff));stripe.position.y=2.29;g.add(stripe);
+  const mask=new T.Mesh(new T.BoxGeometry(.3,.16,.06),M(0x9aa0a6));mask.position.set(0,1.98,-.24*o.face);g.add(mask);
+  // number on the back and the front
+  const tex=labelTex(o.label,o.ink);for(const side of[1,-1]){const p=new T.Mesh(new T.PlaneGeometry(.5,.5),new T.MeshBasicMaterial({map:tex,transparent:true}));p.position.set(0,1.5,side*.195);if(side<0)p.rotation.y=Math.PI;g.add(p)}
+  const sh=new T.Mesh(new T.CircleGeometry(.42,20),new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.28}));sh.rotation.x=-Math.PI/2;sh.position.y=.015;g.add(sh);
+  g.rotation.y=o.face>0?0:Math.PI;return g}
+function camRing(color){const T=THREE,m=new T.Mesh(new T.TorusGeometry(.62,.07,8,32),new T.MeshBasicMaterial({color}));m.rotation.x=-Math.PI/2;m.position.y=.06;return m}
+function camGather(lk,lv,live){
+  const MS=lk.mir?-1:1,defs=FR[lk.front]||[],out=[],me=lk.me||'Y',tap=lk.type==='tap',hide=tap&&S.phase!=='fb';
+  FM[lk.form].p.forEach(([l,x,y,te,key])=>{if(live)[x,y]=lpos(oSpec(lk,l,key),x,y,lv);
+    const isMe=l===me;out.push({k:'o'+(l||key),team:'o',x:MS*x,y,label:key&&key!=='Y'?'':l,me:isMe})});
+  defs.forEach(([l,x,y,f],i)=>{if(live)[x,y]=lpos(dSpec(lk,l,defs[i]),x,y,lv);
+    const ff0=hide&&f==='p'?'':f,ff=ff0==='p'&&MS*x<0?'y':ff0;out.push({k:'d'+i,i,team:'d',x:MS*x,y,label:l,f:ff})});
+  return out}
+function camRender(lk,lv,live){
+  const host=$('fig3');if(!host)return;
+  if(!window.THREE){needThree(()=>{camInit();draw()});return}
+  if(!CAM.r)camInit();
+  const T=THREE,W=host.clientWidth,H=host.clientHeight;if(!W||!H)return;
+  CAM.r.setSize(W,H,false);const asp=W/H;CAM.cam.aspect=asp;
+  // keep about 78 degrees side to side, so a phone held upright still sees the whole line
+  CAM.cam.fov=Math.min(96,Math.max(52,2*Math.atan(Math.tan(39*Math.PI/180)/asp)*180/Math.PI));CAM.cam.updateProjectionMatrix();
+  const rk=qid(lk)+'|'+lk.front+'|'+lk.form;
+  if(rk!==CAM.repKey){Object.values(CAM.meshes).forEach(m=>CAM.sc.remove(m));CAM.meshes={};CAM.repKey=rk;if(CAM.tack){CAM.sc.remove(CAM.tack);CAM.tack=null}}
+  const P=camGather(lk,lv,live);
+  P.forEach(p=>{let m=CAM.meshes[p.k];
+    if(!m){const o=p.team==='o'?{jersey:p.me?0x1f3a8a:0xf4f6f0,pants:0xd6d6d6,sock:p.me?0x1f3a8a:0xe51937,helmet:p.me?0x1f3a8a:0x14234b,ink:p.me?'#ffffff':'#14234b',label:p.me?'Y':(p.label||''),face:1}
+      :{jersey:p.f==='p'?0xf39a32:p.f==='y'?0xe3c933:p.f==='z'?0xe5a9a2:0xc8102e,pants:0xe8e8e8,sock:0x14234b,helmet:p.f==='p'?0xa3530c:p.f==='y'?0x8f7f12:0x7d0b1c,ink:p.f?'#14234b':'#ffffff',label:p.label,face:-1};
+      m=camPlayer(o);m.userData={i:p.i,team:p.team};if(p.me){const ring=camRing(0xa9c0ff);m.add(ring);m.userData.meRing=ring}
+      CAM.sc.add(m);CAM.meshes[p.k]=m}
+    m.position.set(p.x,0,-p.y);
+    if(m.userData.res){m.remove(m.userData.res);m.userData.res=null}
+    if(p.team==='d'&&(lk.type==='tap'||live)&&lk.ti!=null&&S.phase==='fb'&&(p.i===lk.ti||p.i===S.tapPick)){const rg=camRing(p.i===lk.ti?0x22c55e:0xef4444);m.add(rg);m.userData.res=rg}
+    m.visible=!(CAM.view==='eyes'?p.me:p.k==='oQ')});
+  // the missed man makes the tackle
+  if(CAM.tack){CAM.sc.remove(CAM.tack);CAM.tack=null}
+  if(live&&wrongFor(lk)&&lv>1.85){const e=carrierEnd(lk);if(e){const cv=document.createElement('canvas');cv.width=256;cv.height=88;const cx=cv.getContext('2d');cx.fillStyle='#e5484d';cx.beginPath();cx.roundRect?cx.roundRect(0,0,256,88,18):cx.rect(0,0,256,88);cx.fill();cx.fillStyle='#fff';cx.font='800 52px Inter,Arial,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('TACKLE',128,48);const sp=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cv),depthTest:false}));sp.scale.set(2.4,.82,1);sp.position.set((lk.mir?-1:1)*e[0],3.4,-e[1]);CAM.sc.add(sp);CAM.tack=sp}}
+  // cameras
+  const c=CAM.cam,full=lk.view?lk.view==='full':['Pass game','Coverage'].includes(lk.cat);
+  // Behind the line = the QB's eyes (QB hidden). Y's eyes = over the Y's shoulder (Y hidden), following him.
+  if(CAM.view==='eyes'){const y=P.find(p=>p.me)||{x:0,y:-1};
+    // look at the defense in front of him, not at a spot on the grass
+    const ahead=P.filter(p=>p.team==='d'&&p.y>y.y-1&&p.y<y.y+14&&Math.abs(p.x-y.x)<12);
+    const ax=ahead.length?ahead.reduce((s,p)=>s+p.x,0)/ahead.length:y.x*.5,ay=ahead.length?ahead.reduce((s,p)=>s+p.y,0)/ahead.length:y.y+8;
+    c.position.set(y.x,2.4,-y.y+1.9);c.lookAt(y.x*.45+ax*.55,.9,-Math.max(ay,y.y+5))}
+  else{const q0=(FM[lk.form].p||[]).find(p=>p[0]==='Q')||['Q',0,-5],qx=(lk.mir?-1:1)*q0[1],back=Math.max(5.5,-q0[2]+(full?4.5:3.6));
+    c.position.set(qx,full?3.2:2.6,back);c.lookAt(qx*.5,full?.8:1,-(full?14:8))}
+  CAM.r.render(CAM.sc,c);
+}
+function camClick(ev){
+  if(S.phase!=='live'||!CAM.r)return;const lk=cur(),tapOK=lk.type==='tap'||(lk.type==='live'&&S.sub==='freeze'&&lk.ti!=null);if(!tapOK)return;
+  const b=CAM.r.domElement.getBoundingClientRect(),v=new THREE.Vector2((ev.clientX-b.left)/b.width*2-1,-((ev.clientY-b.top)/b.height)*2+1);
+  CAM.ray.setFromCamera(v,CAM.cam);const ds=Object.values(CAM.meshes).filter(m=>m.userData.team==='d');
+  const hit=CAM.ray.intersectObjects(ds,true)[0];let i=null;
+  if(hit){let o=hit.object;while(o&&o.userData.i==null)o=o.parent;if(o)i=o.userData.i}
+  else{let best=null;ds.forEach(m=>{const p=m.position.clone();p.y=1.2;p.project(CAM.cam);const d=Math.hypot(p.x-v.x,p.y-v.y);if(d<.12&&(!best||d<best[0]))best=[d,m.userData.i]});if(best)i=best[1]}
+  if(i==null)return;S.tapPick=i;answer(i===lk.ti?0:1)}
+
+document.querySelectorAll('#camSw button').forEach(b=>b.onclick=()=>{try{localStorage.setItem('teRT.camView',b.dataset.v)}catch(e){}draw()});
 // Replay: scrub or play the whole snap after answering a live rep.
 function rpSet(v){$('rpSlide').value=v;$('rpLbl').textContent=v>=200?'End':v<=0?'Snap':v<=100?'Read':'Finish'}
 $('rpSlide').addEventListener('input',e=>{if(S.phase!=='fb'||cur().type!=='live')return;cancelAnimationFrame(raf);LV_T=+e.target.value/100;rpSet(+e.target.value);draw()});
@@ -1117,7 +1230,7 @@ function start(ids){loadSeen();
     deck=[];ks.forEach(k=>reps().map((q,i)=>[q,i]).filter(([q])=>q.chain===k).sort((a,b)=>a[0].step-b[0].step).forEach(([,i])=>deck.push(i)));
   }else deck=pickDeck(reps().map((_,i)=>i).filter(i=>modeOk(reps()[i],md)),n);
   if(!deck.length)deck=pickDeck(reps().map((_,i)=>i).filter(i=>reps()[i].chain==null),n);
-  S={phase:'live',deck,i:0,score:0,streak:0,hits:0,times:[],missed:[],test:ids?'Missed reps':($('mode').options[$('mode').selectedIndex]||{text:''}).text.split(':')[0]};
+  S={phase:'live',deck,i:0,score:0,streak:0,hits:0,times:[],missed:[],cam:!ids&&$('mode').value==='cam',test:ids?'Missed reps':($('mode').options[$('mode').selectedIndex]||{text:''}).text.split(':')[0]};
   rep();
 }
 function rep(){S.tapPick=null;S.wrong=null;$('replay').hidden=true;LV_T=0;S.sub='pre';const tp=cur().type==='tap',lvr=cur().type==='live';dur=tp?+$('secs').value*1000:0;S.phase='live';show(true);$('quit').hidden=false;$('go').textContent=lvr?'Snap':dur?'Skip':tp?'Tap a defender':'Pick an answer';t0=performance.now();cancelAnimationFrame(raf);if(dur)tick()}
