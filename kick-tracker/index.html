@@ -438,14 +438,36 @@ $('watch').onclick = async () => {
 };
 function showPreview() { if (!live) return; live.view = 'preview'; $('liveBar').hidden = false; cv.hidden = false; $('empty').hidden = true; z = 1; ox = oy = 0; previewDraw(); recUI(); }
 function recUI() { $('rec').hidden = live.recording; $('recStop').hidden = !live.recording; $('recState').textContent = live.recording ? `● Recording — ${live.frames.length} frames, ${((live.played || 0) / 1000).toFixed(1)} s of film` : live.view === 'preview' ? 'Watching — drag a box around the DVSport video, then Record and play the kick' : 'Reviewing the last kick'; $('backLive').hidden = live.view === 'preview'; }
+// recording does its heavy work (repeat check, JPEG) off the page's main thread, so no captured frame is dropped while it's busy
+const CAPW = `let last = null, ec = null, ex = null; const tc = new OffscreenCanvas(320, 180), tx = tc.getContext('2d', { willReadFrequently: true }), sc = new OffscreenCanvas(64, 36), sx = sc.getContext('2d', { willReadFrequently: true });
+onmessage = async e => { const m = e.data; if (m.type === 'reset') { last = null; return; } const vf = m.frame;
+  try { const W = vf.displayWidth, H = vf.displayHeight, c = m.crop || { x: 0, y: 0, w: W, h: H };
+    tx.drawImage(vf, c.x, c.y, c.w, c.h, 0, 0, 320, 180); const d = tx.getImageData(0, 0, 320, 180).data;
+    if (last) { let ch = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - last[i]) + Math.abs(d[i + 1] - last[i + 1]) + Math.abs(d[i + 2] - last[i + 2]) > 24 && ++ch >= 2) break; if (ch < 2) { vf.close(); postMessage({ type: 'dup', t: m.t }); return; } }
+    last = d.slice(); sx.drawImage(vf, c.x, c.y, c.w, c.h, 0, 0, 64, 36); const sd = sx.getImageData(0, 0, 64, 36).data, g = new Float32Array(64 * 36); for (let i = 0; i < g.length; i++) g[i] = 0.3 * sd[i * 4] + 0.59 * sd[i * 4 + 1] + 0.11 * sd[i * 4 + 2];
+    if (!ec || ec.width !== c.w || ec.height !== c.h) { ec = new OffscreenCanvas(c.w, c.h); ex = ec.getContext('2d'); } ex.drawImage(vf, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h); vf.close();
+    postMessage({ type: 'frame', id: m.id, t: m.t, sg: g }, [g.buffer]); const blob = await ec.convertToBlob({ type: 'image/jpeg', quality: 0.9 }); postMessage({ type: 'blob', id: m.id, blob });
+  } catch (err) { try { vf.close(); } catch {} postMessage({ type: 'err', id: m.id, msg: String(err) }); } };`;
+let capWorker = null;
+function capWorkerGet() { if (capWorker !== null) return capWorker; try { if (!window.OffscreenCanvas || !window.VideoFrame) throw 0; capWorker = new Worker(URL.createObjectURL(new Blob([CAPW], { type: 'text/javascript' })));
+    const slots = new Map(); capWorker.onmessage = e => { const m = e.data; if (!live) return;
+      if (m.type === 'dup') { live.pending--; live.inFlight--; const lf = live.frames[live.frames.length - 1]; if (lf) lf.tEnd = m.t; return; }
+      if (m.type === 'frame') { live.inFlight--; const slot = { t: m.t, blob: null, sg: m.sg }; slots.set(m.id, slot); live.frames.push(slot); live.lastSmall = m.sg; if (live.frames.length % 10 === 0) recUI();
+        const fl = live.frames; if (fl.length > 1) { const gap = m.t - fl[fl.length - 2].t; live.played = (live.played || 0) + Math.min(gap, 500); } if (live.recording && ((live.played || 0) > 90000 || fl.length >= 2700)) { stopRec(); toast('Recording stopped at the limit (90 s of film) — that is plenty for one play with every angle'); } return; }
+      if (m.type === 'blob') { const sl = slots.get(m.id); if (sl) sl.blob = m.blob; slots.delete(m.id); live.pending--; return; }
+      if (m.type === 'err') { live.pending--; live.inFlight--; console.warn('capture', m.msg); } };
+  } catch { capWorker = false; } window.kftCap = () => ({ worker: !!capWorker, dropped: live && live.dropped }); return capWorker; }
 function frameLoop() {
   if (!live || !live.stream) return;
   // preview redraw
-  const pv = () => { if (!live || !live.stream) return; if (live.view === 'preview') previewDraw(); requestAnimationFrame(pv); }; requestAnimationFrame(pv);
+  let pvN = 0; const pv = () => { if (!live || !live.stream) return; if (live.view === 'preview' && (!live.recording || ++pvN % 6 === 0)) previewDraw(); requestAnimationFrame(pv); }; requestAnimationFrame(pv); // light preview while recording
   const track = live.stream.getVideoTracks()[0];
   if (window.MediaStreamTrackProcessor) { // every captured frame, with its own timestamp (Chrome / Edge)
     const reader = new MediaStreamTrackProcessor({ track }).readable.getReader(); live.reader = reader;
-    (async () => { for (;;) { let r; try { r = await reader.read(); } catch { break; } if (r.done) break; const vf = r.value; try { if (live && live.recording) grab(vf, vf.timestamp / 1000); } catch (err) { console.error("grab", err); } finally { vf.close(); } } })();
+    const W = capWorkerGet(); let id = 0;
+    (async () => { for (;;) { let r; try { r = await reader.read(); } catch { break; } if (r.done) break; const vf = r.value;
+      if (live && live.recording && W) { if (live.inFlight > 24) { live.dropped = (live.dropped || 0) + 1; vf.close(); continue; } live.pending++; live.inFlight++; W.postMessage({ frame: vf, t: vf.timestamp / 1000, id: ++id, crop: live.crop || null }, [vf]); continue; }
+      try { if (live && live.recording) grab(vf, vf.timestamp / 1000); } catch (err) { console.error("grab", err); } finally { vf.close(); } } })();
   } else { // fallback: sample the picture 60 times a second
     const poll = () => { if (!live || !live.stream) return; if (live.recording) grab(lv, performance.now()); setTimeout(poll, 16); }; poll();
   }
@@ -465,15 +487,16 @@ function grab(srcImg, t) {
   const fl = live.frames; if (fl.length > 1) { const gap = t - fl[fl.length - 2].t; live.played = (live.played || 0) + Math.min(gap, 500); }
   if ((live.played || 0) > 90000 || fl.length >= 2700) { stopRec(); toast('Recording stopped at the limit (90 s of film) — that is plenty for one play with every angle'); }
 }
-$('rec').onclick = () => { if (!live || !live.stream) { toast('Click Watch screen first'); return; } live.frames = []; live.last = null; live.lastSmall = null; live.played = 0; live.recording = true; recUI(); toast('Recording — switch to DVSport and play the kick, then come back and press Stop'); };
+$('rec').onclick = () => { if (!live || !live.stream) { toast('Click Watch screen first'); return; } live.frames = []; live.last = null; live.lastSmall = null; live.played = 0; live.pending = 0; live.inFlight = 0; live.dropped = 0; if (capWorker) capWorker.postMessage({ type: 'reset' }); live.recording = true; recUI(); toast('Recording — switch to DVSport and play the kick, then come back and press Stop'); };
 $('recStop').onclick = () => stopRec();
 async function stopRec() {
   if (!live || !live.recording) return; live.recording = false;
   while (live.pending > 0) await new Promise(r => setTimeout(r, 30));
   // a frame that sat still (film paused before you pressed play) counts from the end of its pause, not when Record was pressed
   live.frames.forEach(f => { if (f.tEnd && f.tEnd - f.t > 100) f.t = f.tEnd - 1000 / 30; });
-  const fr = live.frames.filter(f => f.blob); if (fr.length < 3) { toast('Nothing was recorded — the picture did not change'); recUI(); return; }
+  const fr = live.frames.filter(f => f.blob); if (fr.length < 3) { toast('Nothing was recorded — the picture did not change'); recUI(); return; } const dropped = live.dropped || 0;
   await loadClip(fr, 'Screen capture ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+  if (dropped) setTimeout(() => toast(`${dropped} captured frames were skipped because the computer fell behind — for every frame, play DVSport at 0.5× or 0.25× (set the speed box to match) and share just the DVSport window`), 2500);
 }
 async function loadClip(frames, name) {
   bmpCache.forEach(b => b.close()); bmpCache.clear();
