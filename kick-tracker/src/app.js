@@ -358,6 +358,7 @@ function draw() {
     const sp = spotPt(), d = kickDir(); ctx.strokeStyle = 'rgba(255,60,90,.8)'; ctx.setLineDash([6, 4]); L(sp, [sp[0] + d[0] * 60, sp[1] + d[1] * 60]); ctx.setLineDash([]);
   }
   (fr.cal || []).forEach(p => { const [x, y] = toScr(p.px, p.py); dot(x, y, 5, p.auto || p.inh ? '#7fe3ff' : '#00e5ff'); if (!p.auto || mode === 'cal') tag(fmtYd(p.X) + ' · ' + latName(p.Y) + (p.auto ? ' (auto — drag to fix)' : p.inh ? ' (from camera — drag to fix)' : ''), x + 8, y - 8, p.auto || p.inh ? '#7fe3ff' : '#00e5ff'); });
+  drawAuto();
   if (sugg && sugg.f === cur) { ctx.save(); ctx.strokeStyle = '#ff9f1a'; ctx.lineWidth = 2.5; sugg.pts.forEach((q, i) => { const [x, y] = toScr(q.x, q.y); ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.stroke(); tag(q.X != null ? fmtYd(q.X) + ' · ' + latName(q.Y) : sugg.kind === 'field' ? 'mark? click to label' : i ? 'or this?' : (sugg.kind === 'snap' ? 'snap ball? Enter' : 'ball? Enter'), x + 12, y - 10, '#ff9f1a'); }); ctx.restore(); }
   if (doubt && doubt.f === cur) { ctx.save(); ctx.strokeStyle = '#ff9f1a'; ctx.lineWidth = 3; ctx.strokeRect(2, 2, cv.clientWidth - 4, cv.clientHeight - 4); if (doubt.kind === 'ball' && doubt.cand && !(fr.ball && !fr.ball.auto)) { const [x, y] = toScr(doubt.cand[0], doubt.cand[1]); ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.stroke(); ctx.setLineDash([]); tag('ball?  Enter = yes', x + 16, y - 10, '#ff9f1a'); } ctx.restore(); }
   if (mode === 'cal' && !(fr.cal && fr.cal.length)) ghostCal().forEach(p => { const [x, y] = toScr(p.px, p.py); ctx.strokeStyle = '#7fe3ff'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.stroke(); ctx.setLineDash([]); tag(fmtYd(p.X) + ' · ' + latName(p.Y) + ' (drag to fix)', x + 9, y - 9, '#7fe3ff'); });
@@ -486,6 +487,8 @@ document.addEventListener('keydown', e => {
   if (plain && ['1', '2', '3'].includes(key)) { setMode(['cal', 'ball', 'mark'][+key - 1]); return; }
   if (plain && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); delPoint(); return; }
   if (doubt && doubt.f === cur && e.key === 'Enter') { e.preventDefault(); resolveDoubt(); return; }
+  if (autoP && autoP.f === cur) { if (e.key === 'Enter') { e.preventDefault(); autoAccept(); return; } if (plain && (e.key === ',' || e.key === '.')) { autoShift(e.key === '.' ? 1 : -1); return; } if (plain && key === 'r') { autoReverse(); return; } }
+  if (plain && key === 'a') { autoCal(); return; }
   if (sugg && sugg.f === cur && e.key === 'Enter') { e.preventDefault(); acceptSugg(); return; }
   if (plain && key === 'g') { suggest(); return; }
   if (doubt && doubt.f === cur && doubt.kind === 'ball' && plain && key === 'v') { const pb = prevBall(cur + 1); seek(cur + 1).then(() => { const c = pb ? findBall(cur, pb) : null; setDoubt({ kind: 'ball', f: cur, cand: c, why: 'skipped a frame you couldn\'t see — check this one' }); }); return; }
@@ -496,7 +499,7 @@ document.addEventListener('keydown', e => {
   if (plain && e.key === '[') { $('trimA').click(); return; } if (plain && e.key === ']') { $('trimB').click(); return; }
   if (plain && key === 's') { setEv('snap'); return; } if (plain && key === 'h') { setEv('catch'); return; } if (plain && key === 'k') { setEv('contact'); return; } if (plain && key === 'l') { setEv('land'); return; }
   if (e.key === 'ArrowRight') { e.preventDefault(); step(e.shiftKey ? 5 : 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); step(e.shiftKey ? -5 : -1); }
-  else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('undo').click(); } else if (e.key === 'Escape') { if (doubt || sugg) { doubt = null; sugg = null; render(); } $('pop').hidden = true; tracking = false; }
+  else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('undo').click(); } else if (e.key === 'Escape') { if (doubt || sugg || autoP) { doubt = null; sugg = null; autoP = null; render(); } $('pop').hidden = true; tracking = false; }
 });
 
 // ---------- tracking ----------
@@ -603,6 +606,171 @@ function acceptSugg() { const sg = sugg; if (!sg || sg.f !== cur || !sg.pts.leng
   if (sg.kind === 'ball') { fr.ball = { px: sg.pts[0].x, py: sg.pts[0].y }; learn('ball', fr.ball.px, fr.ball.py); }
   if (sg.kind === 'snap') { S.marks.snapBall = { f: cur, px: sg.pts[0].x, py: sg.pts[0].y }; learn('snap', sg.pts[0].x, sg.pts[0].y); fillMarks(); }
   sugg = null; for (const k in camCache) delete camCache[k]; render(); return true; }
+
+// ---------- auto-calibrate: find the yard lines and hash marks, label them, you confirm ----------
+let autoP = null; // { f, rows, lines, X0, s, pts, H, err }
+function fieldScan() {
+  const sc = Math.min(1, 640 / vw), w = Math.round(vw * sc), h = Math.round(vh * sc), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(img || vid, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, N = w * h, lum = new Float32Array(N), green = new Uint8Array(N);
+  for (let i = 0, j = 0; i < N; i++, j += 4) { const r = d[j], g = d[j + 1], b = d[j + 2]; lum[i] = 0.299 * r + 0.587 * g + 0.114 * b; green[i] = g > r + 8 && g > b + 4 ? 1 : 0; }
+  // grass nearby (box filter of the green mask)
+  const R = 5, ii = new Int32Array((w + 1) * (h + 1)); for (let y = 0; y < h; y++) { let s = 0; for (let xx = 0; xx < w; xx++) { s += green[y * w + xx]; ii[(y + 1) * (w + 1) + xx + 1] = ii[y * (w + 1) + xx + 1] + s; } }
+  const box = (x0, y0, x1, y1) => { x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(w, x1); y1 = Math.min(h, y1); return ii[y1 * (w + 1) + x1] - ii[y0 * (w + 1) + x1] - ii[y1 * (w + 1) + x0] + ii[y0 * (w + 1) + x0]; };
+  // paint: bright, not coloured, brighter than the grass right around it
+  const gl = []; for (let i = 0; i < N; i += 7) if (green[i]) gl.push(lum[i]); gl.sort((a, b) => a - b); const gmed = gl.length ? gl[gl.length >> 1] : 90;
+  const white = new Uint8Array(N); let nW = 0;
+  for (let y = 1; y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++) { const i = y * w + xx, j = i * 4, r = d[j], g = d[j + 1], b = d[j + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (lum[i] > gmed + 45 && mx - mn < 70 && box(xx - R, y - R, xx + R + 1, y + R + 1) > (2 * R + 1) ** 2 * 0.35) { white[i] = 1; nW++; } }
+  return { w, h, sc, lum, white, green, nW };
+}
+function houghLines(F) {
+  const { w, h, white } = F, NT = 360, diag = Math.ceil(Math.hypot(w, h)), NR = 2 * diag + 1, acc = new Int32Array(NT * NR), cs = [], sn = [];
+  for (let t = 0; t < NT; t++) { const a = t * Math.PI / NT; cs.push(Math.cos(a)); sn.push(Math.sin(a)); }
+  const step = F.nW > 60000 ? 2 : 1; let k = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (white[y * w + x] && (k++ % step === 0)) for (let t = 0; t < NT; t++) acc[t * NR + Math.round(x * cs[t] + y * sn[t]) + diag]++;
+  const peaks = []; const minV = Math.max(25, Math.min(w, h) * 0.12 / step);
+  for (let t = 0; t < NT; t++) for (let r = 1; r < NR - 1; r++) { const v = acc[t * NR + r]; if (v < minV) continue; let isMax = true;
+    for (let dt = -4; dt <= 4 && isMax; dt++) for (let dr = -4; dr <= 4; dr++) { if (!dt && !dr) continue; const tt = (t + dt + NT) % NT, rr = dt + t < 0 || dt + t >= NT ? NR - 1 - (r + dr) : r + dr; if (rr < 0 || rr >= NR) continue; if (acc[tt * NR + rr] > v) { isMax = false; break; } } if (isMax) peaks.push({ t, r: r - diag, v }); }
+  peaks.sort((a, b) => b.v - a.v);
+  const out = []; for (const p of peaks) { if (out.length >= 40) break; const a = p.t * Math.PI / NT, L = { c: Math.cos(a), s: Math.sin(a), r: p.r, v: p.v, a };
+    // support: how much of the line is painted, along its longest stretch
+    let run = 0, best = 0, tot = 0, gap = 0; const n = Math.max(w, h); for (let u = -n; u <= n; u += 1) { const px = L.c * L.r - L.s * u, py = L.s * L.r + L.c * u, xi = Math.round(px), yi = Math.round(py); if (xi < 1 || yi < 1 || xi >= w - 1 || yi >= h - 1) continue;
+      const on = white[yi * w + xi] || white[yi * w + xi + 1] || white[yi * w + xi - 1] || white[(yi + 1) * w + xi] || white[(yi - 1) * w + xi]; if (on) { run += 1 + gap; gap = 0; tot++; } else if (++gap > 6) { run = 0; gap = 0; } if (run > best) best = run; }
+    L.len = best; L.tot = tot; if (best > Math.min(w, h) * 0.18 && !out.some(q => Math.abs(q.c * L.c + q.s * L.s) > 0.9994 && Math.abs(q.r - L.r * Math.sign(q.c * L.c + q.s * L.s)) < 5)) out.push(L); }
+  return out;
+}
+const hl = L => [L.c, L.s, -L.r];
+const lineX = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+function vpFamily(lines) { // largest set of lines through one vanishing point (or parallel)
+  let best = [], n = lines.length; const passes = (L, v) => { const mx = L.c * L.r, my = L.s * L.r, dir = [-L.s, L.c]; let tx, ty; if (Math.abs(v[2]) < 1e-9 * (Math.abs(v[0]) + Math.abs(v[1]))) { tx = v[0]; ty = v[1]; } else { tx = v[0] / v[2] - mx; ty = v[1] / v[2] - my; } const tl = Math.hypot(tx, ty) || 1; return Math.abs((dir[0] * ty - dir[1] * tx) / tl) < 0.03; };
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const v = lineX(hl(lines[i]), hl(lines[j])); const inl = lines.filter(L => passes(L, v)); if (inl.reduce((a, L) => a + L.len, 0) > best.reduce((a, L) => a + L.len, 0) && inl.length >= best.length) best = inl; }
+  return best; }
+function hashRows(F, yl) { // rows of short painted dashes, running across the yard lines
+  const { w, h, white } = F, lab = new Int32Array(w * h), comps = []; let id = 0; const stack = [];
+  for (let s0 = 0; s0 < w * h; s0++) { if (!white[s0] || lab[s0]) continue; id++; let n = 0, sx = 0, sy = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; stack.push(s0); lab[s0] = id;
+    while (stack.length) { const p = stack.pop(), x = p % w, y = (p / w) | 0; n++; sx += x; sy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (n > 400) continue;
+      for (const q of [p - 1, p + 1, p - w, p + w]) if (q >= 0 && q < w * h && white[q] && !lab[q]) { lab[q] = id; stack.push(q); } }
+    const ext = Math.max(x1 - x0, y1 - y0) + 1; if (n >= 3 && n <= 120 && ext <= 30) comps.push({ x: sx / n, y: sy / n, n }); }
+  // drop dashes sitting on a yard line
+  const dl = (L, p) => Math.abs(L.c * p.x + L.s * p.y - L.r); const cand = comps.filter(p => yl.every(L => dl(L, p) > 3));
+  const rows = []; let pool = cand.slice();
+  let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let k = 0; k < 3 && pool.length >= 5; k++) { let best = null;
+    for (let it = 0; it < 600; it++) { const a = pool[(rnd() * pool.length) | 0], b = pool[(rnd() * pool.length) | 0]; if (a === b) continue; const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy); if (L < 20) continue; const c = -dy / L, s = dx / L, r = c * a.x + s * a.y;
+      // must cross the yard lines, not run along them
+      if (yl.length && yl.some(Y => Math.abs(Y.c * c + Y.s * s) > 0.95)) continue; const inl = pool.filter(p => Math.abs(c * p.x + s * p.y - r) < 2.2); if (!best || inl.length > best.inl.length) best = { c, s, r, inl }; }
+    if (!best || best.inl.length < 5) break; // refit
+    const n = best.inl.length, mx = best.inl.reduce((a, p) => a + p.x, 0) / n, my = best.inl.reduce((a, p) => a + p.y, 0) / n; let sxx = 0, sxy = 0, syy = 0; best.inl.forEach(p => { sxx += (p.x - mx) ** 2; sxy += (p.x - mx) * (p.y - my); syy += (p.y - my) ** 2; }); const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy), dx = Math.cos(ang), dy = Math.sin(ang);
+    const row = { c: -dy, s: dx, r: -dy * mx + dx * my, dashes: best.inl }; rows.push(row); pool = pool.filter(p => !best.inl.includes(p)); }
+  return rows;
+}
+// homography from point matches plus yard-line matches (image line ↔ field line X = const); least squares, normalized
+function homogPL(pts, lines) {
+  const all = pts.map(p => [p.px, p.py]); lines.forEach(l => all.push(...l.seg)); const mx = all.reduce((a, p) => a + p[0], 0) / all.length, my = all.reduce((a, p) => a + p[1], 0) / all.length, sd = Math.sqrt(all.reduce((a, p) => a + (p[0] - mx) ** 2 + (p[1] - my) ** 2, 0) / all.length) / Math.SQRT2 || 1;
+  const fX = [...pts.map(p => p.X), ...lines.map(l => l.X)], fY = pts.map(p => p.Y), fmx = fX.reduce((a, v) => a + v, 0) / fX.length, fmy = fY.length ? fY.reduce((a, v) => a + v, 0) / fY.length : 26.667, fsd = 15;
+  const A = [], bb = []; const row = (r, v) => { A.push(r); bb.push(v); };
+  pts.forEach(p => { const X = (p.X - fmx) / fsd, Y = (p.Y - fmy) / fsd, u = (p.px - mx) / sd, v = (p.py - my) / sd;
+    row([X, Y, 1, 0, 0, 0, -u * X, -u * Y], u); row([0, 0, 0, X, Y, 1, -v * X, -v * Y], v); });
+  lines.forEach(l => { // image line through two points (normalized), field line X = l.X
+    const p1 = [(l.seg[0][0] - mx) / sd, (l.seg[0][1] - my) / sd], p2 = [(l.seg[1][0] - mx) / sd, (l.seg[1][1] - my) / sd]; let a = p1[1] - p2[1], b = p2[0] - p1[0], c = p1[0] * p2[1] - p2[0] * p1[1]; const n = Math.hypot(a, b) || 1; a /= n; b /= n; c /= n; const X = (l.X - fmx) / fsd, w = 2;
+    // Y coefficient: a h2 + b h5 + c h8 = 0 ; constant: a(h1 X + h3) + b(h4 X + h6) + c(h7 X + 1) = 0
+    row([0, a * w, 0, 0, b * w, 0, 0, c * w], 0); row([a * X * w, 0, a * w, b * X * w, 0, b * w, c * X * w, 0], -c * w); });
+  // normal equations
+  const n = 8, M = Array.from({ length: n }, () => new Float64Array(n + 1)); A.forEach((r, k) => { for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) M[i][j] += r[i] * r[j]; M[i][n] += r[i] * bb[k]; } });
+  for (let i = 0; i < n; i++) { let pv = i; for (let k = i + 1; k < n; k++) if (Math.abs(M[k][i]) > Math.abs(M[pv][i])) pv = k; [M[i], M[pv]] = [M[pv], M[i]]; if (Math.abs(M[i][i]) < 1e-12) return null; for (let k = 0; k < n; k++) if (k !== i) { const f = M[k][i] / M[i][i]; for (let j = i; j <= n; j++) M[k][j] -= f * M[i][j]; } }
+  const h = Array.from({ length: n }, (_, i) => M[i][n] / M[i][i]); const Hn = [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
+  // undo normalization: H = Ti^-1 * Hn * Tf
+  const Ti = [1 / sd, 0, -mx / sd, 0, 1 / sd, -my / sd, 0, 0, 1], Tf = [1 / fsd, 0, -fmx / fsd, 0, 1 / fsd, -fmy / fsd, 0, 0, 1];
+  const H = KM.mul(KM.mul(KM.inv(Ti), Hn), Tf); return H.map(v => v / H[8]); }
+const orientOK = (H, X, Y) => { const a = KM.ap(H, X, Y), bx = KM.ap(H, X + 0.5, Y), by = KM.ap(H, X, Y + 0.5); return (bx[0] - a[0]) * (by[1] - a[1]) - (bx[1] - a[1]) * (by[0] - a[0]) > 0; };
+function rowLattice(row, yl, F, ref) { // index every 1-yard mark along a hash row; yard lines must land on every 5th
+  let dirR = [row.s, -row.c]; if (ref && dirR[0] * ref[0] + dirR[1] * ref[1] < 0) dirR = [-dirR[0], -dirR[1]]; const along = p => p[0] * dirR[0] + p[1] * dirR[1];
+  const inter = L => { const p = lineX(hl(L), hl(row)); if (Math.abs(p[2]) < 1e-9) return null; const q = [p[0] / p[2], p[1] / p[2]]; return q[0] > -2 && q[1] > -2 && q[0] < F.w + 2 && q[1] < F.h + 2 ? q : null; };
+  let marks = row.dashes.map(q => ({ t: along([q.x, q.y]), p: [q.x, q.y], dash: true }));
+  yl.forEach(L => { const q = inter(L); if (q) marks.push({ t: along(q), p: q, L, w: L.len }); });
+  marks.sort((a, b) => a.t - b.t); if (marks.length < 5) return null;
+  // local spacing from the dashes
+  const dsh = marks.filter(m => m.dash); const gaps = []; for (let i = 1; i < dsh.length; i++) gaps.push(dsh[i].t - dsh[i - 1].t); if (gaps.length < 3) return null;
+  const sorted = gaps.slice().sort((a, b) => a - b); let sp0 = sorted[Math.floor(sorted.length * 0.3)];
+  const spAt = t => { const near = dsh.map((m, i) => i ? { t: (m.t + dsh[i - 1].t) / 2, g: m.t - dsh[i - 1].t } : null).filter(x => x && x.g > sp0 * 0.6 && x.g < sp0 * 1.6).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t)).slice(0, 4).map(x => x.g).sort((a, b) => a - b); return near.length ? near[near.length >> 1] : sp0; };
+  // merge marks closer than half a yard (a yard line drawn over its hash, duplicate lines)
+  const merged = []; for (const m of marks) { const last = merged[merged.length - 1]; if (last && m.t - last.t < 0.45 * spAt(m.t)) { if (m.L && (!last.L || m.w > last.w)) { last.L = m.L; last.w = m.w; last.p = m.p; last.t = m.t; } continue; } merged.push({ ...m }); }
+  let idx = 0, bad = 0; merged[0].i = 0; for (let k = 1; k < merged.length; k++) { const g = (merged[k].t - merged[k - 1].t) / spAt((merged[k].t + merged[k - 1].t) / 2), n = Math.max(1, Math.round(g)); if (Math.abs(g - n) > 0.3) bad++; idx += n; merged[k].i = idx; }
+  if (bad > merged.length * 0.35) return null;
+  const withL = merged.filter(m => m.L); if (!withL.length) return null; const cnt = [0, 0, 0, 0, 0]; withL.forEach(m => cnt[((m.i % 5) + 5) % 5] += m.w); const res = cnt.indexOf(Math.max(...cnt));
+  let goal = null; const inImg = t => { const k = t - along([0, 0]); const p0 = [row.c * row.r, row.s * row.r], q = [p0[0] + dirR[0] * (t - along(p0)), p0[1] + dirR[1] * (t - along(p0))]; return q[0] > 4 && q[1] > 4 && q[0] < F.w - 4 && q[1] < F.h - 4; };
+  const lines5 = merged.filter(m => m.L && ((m.i - res) % 5 + 5) % 5 === 0);
+  for (const [m, dir] of [[lines5[0], -1], [lines5[lines5.length - 1], 1]]) { if (!m) continue; const sp = spAt(m.t), beyond = merged.filter(q => q.dash && (q.t - m.t) * dir > 0.4 * sp && (q.t - m.t) * dir < 3.5 * sp).length, inside = merged.filter(q => q.dash && (m.t - q.t) * dir > 0.4 * sp && (m.t - q.t) * dir < 4.5 * sp).length;
+    if (!beyond && inside >= 3 && inImg(m.t + dir * 2.5 * sp)) goal = { m, dir }; }
+  return { marks: merged, res, along, n: merged.length, bad, goal };
+}
+function autoDetect() {
+  if (!vw) return null; const F = fieldScan(); if (F.nW < 200) return { why: 'no field paint found on this frame' };
+  const all = houghLines(F); if (all.length < 2) return { why: 'not enough field lines in view' }; const yl = vpFamily(all); if (yl.length < 2) return { why: 'could not find the yard lines' };
+  const rows0 = hashRows(F, yl);
+  // a real yard line is painted most of the way across: check the stretch between the hash rows (or across the picture)
+  const ylOK = yl.filter(L => { const ps = rows0.slice(0, 2).map(R => { const p = lineX(hl(L), hl(R)); return Math.abs(p[2]) < 1e-9 ? null : [p[0] / p[2], p[1] / p[2]]; }).filter(Boolean); let a, b; const n = Math.hypot(F.w, F.h);
+    if (ps.length >= 2) { a = ps[0]; b = ps[1]; } else { a = [L.c * L.r - L.s * n, L.s * L.r + L.c * n]; b = [L.c * L.r + L.s * n, L.s * L.r - L.c * n]; }
+    let on = 0, tot = 0; for (let k = 0; k <= 300; k++) { const x = Math.round(a[0] + (b[0] - a[0]) * k / 300), y = Math.round(a[1] + (b[1] - a[1]) * k / 300); if (x < 1 || y < 1 || x >= F.w - 1 || y >= F.h - 1) continue; tot++; const i = y * F.w + x; if (F.white[i] || F.white[i - 1] || F.white[i + 1] || F.white[i - F.w] || F.white[i + F.w]) on++; }
+    return tot > 20 && on / tot > 0.35; });
+  const rowsAll = hashRows(F, ylOK); yl.length = 0; ylOK.forEach(L => yl.push(L)); const ref0 = rowsAll.length ? [rowsAll[0].s, -rowsAll[0].c] : null; const latt = rowsAll.map(R => ({ R, Lt: rowLattice(R, yl, F, ref0) })).filter(x => x.Lt && x.Lt.marks.filter(m => m.dash).length >= 5).sort((a, b) => b.Lt.n - a.Lt.n).slice(0, 2);
+  if (!latt.length) return { why: 'found yard lines but no row of hash marks — calibrate this one by hand' };
+  // yard lines = lattice marks on the 5-yard residue; points = every mark on both rows, with yards counted from one shared yard line
+  const base = latt[0]; const refLine = base.Lt.marks.find(m => m.L && ((m.i - base.Lt.res) % 5 + 5) % 5 === 0); if (!refLine) return { why: 'no yard line lines up with the hash marks' };
+  const rows = latt.map(x => { let off = null; if (x === base) off = 0; else { // the same yard line crosses both rows
+      // the same yard lines cross both rows: vote on the offset (one stray line can't decide it)
+      const votes = {}; for (const m of x.Lt.marks) if (m.L && ((m.i - x.Lt.res) % 5 + 5) % 5 === 0) { const bm = base.Lt.marks.find(b => b.L && Math.abs(b.L.c * m.L.c + b.L.s * m.L.s) > 0.9995 && Math.abs(b.L.r - m.L.r * Math.sign(b.L.c * m.L.c + b.L.s * m.L.s)) < 4); if (bm) { const o = bm.i - m.i; votes[o] = (votes[o] || 0) + 1; } }
+      const vk = Object.entries(votes).sort((p, q) => q[1] - p[1]); if (vk.length && (vk.length === 1 || vk[0][1] > vk[1][1])) off = +vk[0][0];
+      if (off == null) { const ln = refLine.L, p = lineX(hl(ln), hl(x.R)); if (Math.abs(p[2]) > 1e-9) { const t = x.Lt.along([p[0] / p[2], p[1] / p[2]]); const nm = x.Lt.marks.reduce((a, m) => Math.abs(m.t - t) < Math.abs(a.t - t) ? m : a, x.Lt.marks[0]); off = refLine.i - nm.i; } } }
+    if (off != null && x.Lt.goal) x.goalYd = x.Lt.goal.m.i + off - refLine.i, x.goalDir = x.Lt.goal.dir;
+    return off == null ? null : { R: x.R, goalYd: x.goalYd, goalDir: x.goalDir, marks: x.Lt.marks.filter(m => m.dash || ((m.i - x.Lt.res) % 5 + 5) % 5 === 0).map(m => { const ok = !!m.L && ((m.i - x.Lt.res) % 5 + 5) % 5 === 0; return { p: m.p, yd: m.i + off - refLine.i, line: ok, L: ok ? m.L : null }; }) }; }).filter(Boolean);
+  if (rows.length < 2) return { why: 'only one row of hash marks is in view — zoom out a frame or calibrate this one by hand (a point on the other hash, a sideline or the numbers is needed)' };
+  // which row is nearer the top/left in the picture (for deciding hash Y)
+  const nrm = [rows[0].R.c, rows[0].R.s]; rows.forEach(r => r.d = r.R.r * (r.R.c * nrm[0] + r.R.s * nrm[1])); rows.sort((a, b) => a.d - b.d);
+  // each yard line once, with two points across the picture (full-size pixels)
+  const ylines = new Map(); rows.forEach(r => r.marks.forEach(m => { if (m.line && !ylines.has(m.yd)) { const L = m.L, n = Math.hypot(F.w, F.h), sc = F.sc; const a = [L.c * L.r - L.s * n, L.s * L.r + L.c * n], b = [L.c * L.r + L.s * n, L.s * L.r - L.c * n];
+    const clip = []; for (let k = 0; k <= 200; k++) { const q = [a[0] + (b[0] - a[0]) * k / 200, a[1] + (b[1] - a[1]) * k / 200]; if (q[0] >= 0 && q[1] >= 0 && q[0] <= F.w && q[1] <= F.h) clip.push(q); } if (clip.length >= 2) ylines.set(m.yd, [clip[0].map(v => v / sc), clip[clip.length - 1].map(v => v / sc)]); } }));
+  const gr = rows.find(r => r.goalYd != null); return { F, rows, ylines, nLines: ylines.size, goal: gr ? { yd: gr.goalYd, dir: gr.goalDir } : null };
+}
+function autoLabel(det, X0, s, swap) { const pts = [], sc = det.F.sc;
+  det.rows.forEach((r, i) => { const Y = det.rows.length === 1 ? (swap ? 33.333 : 20) : (i === 0) !== !!swap ? 20 : 33.333; r.marks.forEach(m => { const X = X0 + s * m.yd; if (X < 0 || X > 110) return; if ((Y === 20 || Y === 33.333) && (m.line ? X > 100 : X < 1 || X > 99)) return; pts.push({ px: m.p[0] / sc, py: m.p[1] / sc, X, Y, line: m.line }); }); });
+  const lines = []; det.ylines.forEach((seg, yd) => { const X = X0 + s * yd; if (X >= 0 && X <= 110) lines.push({ X, seg }); }); pts.lines = lines; return pts; }
+function autoBest(det) {
+  // try every labeling; the camera model decides which hash is which; the anchor decides where the numbers start
+  const cam0 = camAt(cur), gh = ghostCal(), Hp = cam0 && cam0.H ? cam0.H : gh.length >= 4 ? hOf(gh) : null; const out = [];
+  const fr = S.frames[cur] || {}, sb = S.marks.snapBall, ref = fr.ball ? [fr.ball.px, fr.ball.py] : sb && seg(sb.f) === seg(cur) ? [sb.px, sb.py] : [vw / 2, vh / 2];
+  for (const s of [1, -1]) for (const swap of [false, true]) for (let X0 = -60; X0 <= 170; X0 += 5) {
+    const pts = autoLabel(det, X0, s, swap); if (pts.length < 4 || new Set(pts.map(p => p.X)).size < 3 || pts.lines.length < 2) continue;
+    const H = homogPL(pts, pts.lines); if (!H || !orientOK(H, pts[0].X, pts[0].Y)) continue; const err = pts.reduce((e, p) => { const q = KM.ap(H, p.X, p.Y); return e + Math.hypot(q[0] - p.px, q[1] - p.py); }, 0) / pts.length; if (!(err < 6)) continue; if (!KM.camera(H, vw, vh, null, [pts[0].X, pts[0].Y])) continue;
+    let score = -err; if (Hp) { let e = 0; pts.forEach(p => { const q = KM.ap(Hp, p.X, p.Y); e += Math.hypot(q[0] - p.px, q[1] - p.py); }); score = -e / pts.length; }
+    else if (det.goal) { const gX = X0 + s * det.goal.yd, gx = S.kType === 'FG' ? 100 : (losX() > 50 ? 100 : 0); // the field side (with hash marks) must be the side away from the end zone
+      const fieldSideX = X0 + s * (det.goal.yd - det.goal.dir * 5); score = -Math.abs(gX - gx) * 10 - ((gx === 100 ? fieldSideX < gX : fieldSideX > gX) ? 0 : 500) - err * 0.1; }
+    else { const Hi = KM.inv(H), g = KM.ap(Hi, ref[0], ref[1]); score = -Math.abs(g[0] - losX()) - (S.kType === 'KO' ? 0 : Math.abs(g[0] - losX()) * 0) - err * 0.1; }
+    out.push({ X0, s, swap, pts, H, err, score }); }
+  out.sort((a, b) => b.score - a.score); return { list: out, fromCam: !!Hp };
+}
+function autoCal() {
+  if (!vw) return; const det = autoDetect(); if (!det || det.why) { toast('Auto-calibrate: ' + (det ? det.why : 'no frame')); return; }
+  const b = autoBest(det); b.fromCam = b.fromCam; if (!b.list.length) { toast('Auto-calibrate found field lines but couldn\'t make them fit — calibrate this frame by hand'); return; }
+  autoP = { f: cur, det, list: b.list, i: 0, fromCam: b.fromCam }; setMode('cal'); render();
+  toast(`Found ${det.nLines} yard lines and ${det.rows.length} hash row${det.rows.length > 1 ? 's' : ''}. ${b.fromCam ? 'Labeled from the camera so far.' : det.goal ? 'Numbered from the goal line.' : 'Numbers are a guess from the LOS — check them.'} Enter = use it · , and . = shift 5 yds · R = reverse · Esc`);
+}
+function autoShift(dir) { const a = autoP; if (!a) return; const c = a.list[a.i]; const alt = a.list.find(o => o.s === c.s && o.X0 === c.X0 + dir * 5 * c.s) || null;
+  if (!alt) { const pts = autoLabel(a.det, c.X0 + dir * 5 * c.s, c.s, c.swap); if (pts.length >= 4 && pts.lines.length >= 2) { const H = homogPL(pts, pts.lines); if (!H) { toast('That doesn\'t fit'); return; } a.list.push({ ...c, X0: c.X0 + dir * 5 * c.s, pts, H }); a.i = a.list.length - 1; } else { toast('That would run off the field'); return; } } else a.i = a.list.indexOf(alt); render(); }
+function autoReverse() { const a = autoP; if (!a) return; const c = a.list[a.i]; const alt = a.list.filter(o => o.s === -c.s); if (!alt.length) { toast('The other direction doesn\'t fit this camera'); return; } const g = KM.inv(c.H), mid = KM.ap(g, vw / 2, vh / 2); alt.sort((p, q) => Math.abs(KM.ap(KM.inv(p.H), vw / 2, vh / 2)[0] - mid[0]) - Math.abs(KM.ap(KM.inv(q.H), vw / 2, vh / 2)[0] - mid[0])); a.i = a.list.indexOf(alt[0]); render(); }
+function autoAccept() { const a = autoP; if (!a || a.f !== cur) return false; const c = a.list[a.i], fr = S.frames[cur] = S.frames[cur] || {}; push(); const old = fr.cal && fr.cal.length >= 4 ? fr.cal.map(p => ({ ...p })) : ghostCal();
+  { const own = c.pts.filter(p => p.line).map(p => ({ px: p.px, py: p.py, X: p.X, Y: p.Y })); const Ys = new Set(own.map(p => p.Y)); if (Ys.size < 2) { // one hash row in view: add where the yard lines meet the other hash, from the fitted grid
+    const Y2 = Ys.has(20) ? 33.333 : 20; c.pts.lines.forEach(l => { const q = KM.ap(c.H, l.X, Y2); if (q[0] > 0 && q[1] > 0 && q[0] < vw && q[1] < vh) own.push({ px: q[0], py: q[1], X: l.X, Y: Y2, inh: true }); }); }
+    fr.cal = own.length >= 4 && new Set(own.map(p => p.X)).size >= 2 && new Set(own.map(p => p.Y)).size >= 2 ? own : c.pts.map(p => ({ px: p.px, py: p.py, X: p.X, Y: p.Y })); } delete fr.noCal; delete fr.age; fr.cal.forEach(p => learn('field', p.px, p.py, { X: p.X, Y: p.Y })); if (old && old.length >= 4) spreadFix(cur, old, fr.cal);
+  autoP = null; for (const k in camCache) delete camCache[k]; render(); toast(`Calibrated frame ${cur} from ${fr.cal.length} yard-line points (fit to ${c.pts.length} marks) — drag any that are off`); return true; }
+function drawAuto() { const a = autoP; if (!a || a.f !== cur) return; const c = a.list[a.i]; ctx.save();
+  // the 5-yard grid this labeling implies
+  ctx.strokeStyle = 'rgba(255,159,26,.85)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+  for (let X = 0; X <= 110; X += 5) { ctx.beginPath(); let st = false; for (let Y = 0; Y <= 53.34; Y += 2.67) { const q = KM.ap(c.H, X, Y), [x, y] = toScr(q[0], q[1]); if (!isFinite(x)) continue; if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y); } ctx.stroke(); }
+  for (const Y of [0, 20, 33.333, 53.333]) { ctx.beginPath(); let st = false; for (let X = 0; X <= 110; X += 2) { const q = KM.ap(c.H, X, Y), [x, y] = toScr(q[0], q[1]); if (!isFinite(x)) continue; if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y); } ctx.stroke(); }
+  ctx.setLineDash([]); const seen = new Set(); c.pts.forEach(p => { const [x, y] = toScr(p.px, p.py); ctx.fillStyle = '#ff9f1a'; ctx.beginPath(); ctx.arc(x, y, p.line ? 5 : 2.5, 0, 7); ctx.fill(); if (p.line && !seen.has(p.X)) { seen.add(p.X); tag(fmtYd(p.X), x + 7, y - 9, '#ff9f1a'); } });
+  ctx.restore(); }
+
 $('track').onclick = async () => {
   const f0 = cur, b0 = S.frames[f0] && S.frames[f0].ball; if (!b0) { toast('Switch to Ball and click the ball on this frame first'); return; }
   push(); tracking = true; $('track').hidden = true; $('stopT').hidden = false;
@@ -895,9 +1063,10 @@ function hint() {
   const cam = camAt(cur), fr = S.frames[cur] || {}; let t;
   if (live && live.view === 'preview') t = live.recording ? '<b>Recording.</b> Play the kick in DVSport at normal speed, then come back and press Stop.' : '<b>Watching your screen.</b> Drag a box around the DVSport video (optional), press Record, play the kick in DVSport, then press Stop.';
   else if (!vw) t = 'Click <b>Watch screen</b> and pick the DVSport window.';
+  else if (autoP && autoP.f === cur) { const c = autoP.list[autoP.i]; t = `<b>Auto-calibrate:</b> does the orange grid sit on the lines${autoP.fromCam ? '' : ' and are the yard numbers right'}? <b>Enter</b> = use it · <b>,</b> / <b>.</b> = shift 5 yds (now ${fmtYd(c.pts[0].X)} …) · <b>R</b> = reverse direction · <b>Esc</b>`; }
   else if (doubt && doubt.f === cur) t = doubt.kind === 'ball' ? `<b>Paused — ${esc(doubt.why)}.</b> ${doubt.cand ? '<b>Enter</b> if the orange ring is the ball, or click the ball, then <b>Enter</b>.' : 'Click the ball, then <b>Enter</b>.'} <b>V</b> = can't see it · <b>Esc</b> = stop` : `<b>Paused — ${esc(doubt.why)}.</b> Drag the light-blue points onto their lines, then <b>Enter</b> to keep going (Enter alone if they already sit right) · <b>Esc</b> = stop`;
   else if (mode === 'cal' && ((fr.cal && fr.cal[0] && fr.cal[0].auto && fr.cal.length >= 4) || (!(fr.cal && fr.cal.length) && ghostCal().length >= 4))) t = `<b>Calibrate:</b> light-blue points come from the followed camera — <b>drag any that are off</b> onto their lines (this frame becomes a keyframe), or click to add one.`;
-  else if (mode === 'cal') { const n = (fr.cal || []).filter(p => !p.auto).length; t = n < 4 ? `<b>Calibrate:</b> click a spot where a yard line meets a hash, the numbers or a sideline, and say which (${n}/4). Spread them out. Wheel to zoom, Shift+drag to pan.` : `<b>${n} points.</b> Check that the blue grid sits on the real yard lines. Fit error under 3 px is good.`; }
+  else if (mode === 'cal') { const n = (fr.cal || []).filter(p => !p.auto).length; t = n < 4 ? `<b>Calibrate:</b> press <b>A</b> to auto-find the yard lines and hashes, or click a spot where a yard line meets a hash, the numbers or a sideline, and say which (${n}/4).` : `<b>${n} points.</b> Check that the blue grid sits on the real yard lines. Fit error under 3 px is good.`; }
   else if (mode === 'ball') t = fr.ball ? `Ball marked${fr.ball.auto ? ' by tracking (score ' + fr.ball.q + ')' : ''}. Drag the circle or click again to correct it, <b>Delete</b> to remove it, <b>X</b> to clear tracking from here on, or <b>Track ball from here</b>.` : '<b>Ball:</b> zoom in and click the center of the ball, then Track ball from here. Start on the contact frame.';
   else if ($('markSel').value === 'skel') { const nj = nextJoint(cur), n = Object.keys((S.skel || {})[cur] || {}).filter(k => k !== '_skip').length; t = nj ? `<b>Kicker body:</b> click the <b>${esc(nj[1])}</b> (${n + 1} of 16). <b>N</b> skips a joint you can't see; <b>Delete</b> removes the one under the mouse. Best on the plant and contact frames, from the side angle for leg angles.` : '<b>All joints marked on this frame.</b> Step to another frame (plant, contact, follow-through) to mark it too.'; }
   else t = `<b>Measure:</b> ${esc(MARKS[$('markSel').value] ? MARKS[$('markSel').value].label : '')}. Ground marks need a calibrated frame.`;
