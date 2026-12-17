@@ -462,7 +462,8 @@ cv.addEventListener('click', e => {
   if (k !== 'step') { const opts = [...$('markSel').options].map(o => o.value); const chain = { postL: 'postR', postR: 'postBall', leanTop: 'leanBot', snapBall: 'snapArr' }; const nx = chain[k] && opts.includes(chain[k]) ? chain[k] : opts.find(o => o !== 'step' && !S.marks[o] && opts.indexOf(o) > opts.indexOf(k)); fillMarks(); if (nx) $('markSel').value = nx; else fillMarks(); } else fillMarks();
   render();
 });
-$('pAdd').onclick = () => { const X = yardX($('pY').value); if (X === null) { $('pY').focus(); return; } push(); const fr = S.frames[cur] = S.frames[cur] || {}, Y = +$('pL').value; let old = null;
+$('pAdd').onclick = () => { const X = yardX($('pY').value); if (X === null) { $('pY').focus(); return; }
+  if (autoP && autoP.oneRow && autoP.f === cur && pend) { const extra = { px: pend.px, py: pend.py, X, Y: +$('pL').value }; $('pop').hidden = true; pend = null; const b = autoBest(autoP.det, extra); if (!b.list.length) { toast('That spot doesn\'t fit with the yard lines and hash row found — check its label, or calibrate this frame by hand'); return; } autoP = { f: cur, det: autoP.det, list: b.list, i: 0, fromCam: true, extra }; render(); toast(`Fit with your point (${b.list[0].err.toFixed(1)} px). Check the orange grid — Enter = use it · , . = shift 5 yds · Esc`); return; } push(); const fr = S.frames[cur] = S.frames[cur] || {}, Y = +$('pL').value; let old = null;
   if (fr.cal && fr.cal.length >= 4 && fr.cal[0].auto) { old = fr.cal.map(p => ({ ...p })); fr.cal = fr.cal.map(p => ({ px: p.px, py: p.py, X: p.X, Y: p.Y, inh: true })); delete fr.age; }
   else if (fr.cal && fr.cal.length >= 4) old = fr.cal.map(p => ({ ...p }));
   else if (!fr.cal || !fr.cal.length) { const gh = ghostCal(); if (gh.length >= 4) { old = gh; fr.cal = gh.map(p => ({ px: p.px, py: p.py, X: p.X, Y: p.Y, inh: true })); } }
@@ -724,25 +725,29 @@ function autoDetect() {
       if (off == null) { const ln = refLine.L, p = lineX(hl(ln), hl(x.R)); if (Math.abs(p[2]) > 1e-9) { const t = x.Lt.along([p[0] / p[2], p[1] / p[2]]); const nm = x.Lt.marks.reduce((a, m) => Math.abs(m.t - t) < Math.abs(a.t - t) ? m : a, x.Lt.marks[0]); off = refLine.i - nm.i; } } }
     if (off != null && x.Lt.goal) x.goalYd = x.Lt.goal.m.i + off - refLine.i, x.goalDir = x.Lt.goal.dir;
     return off == null ? null : { R: x.R, goalYd: x.goalYd, goalDir: x.goalDir, marks: x.Lt.marks.filter(m => m.dash || ((m.i - x.Lt.res) % 5 + 5) % 5 === 0).map(m => { const ok = !!m.L && ((m.i - x.Lt.res) % 5 + 5) % 5 === 0; return { p: m.p, yd: m.i + off - refLine.i, line: ok, L: ok ? m.L : null }; }) }; }).filter(Boolean);
-  if (rows.length < 2) return { why: 'only one row of hash marks is in view — zoom out a frame or calibrate this one by hand (a point on the other hash, a sideline or the numbers is needed)' };
   // which row is nearer the top/left in the picture (for deciding hash Y)
   const nrm = [rows[0].R.c, rows[0].R.s]; rows.forEach(r => r.d = r.R.r * (r.R.c * nrm[0] + r.R.s * nrm[1])); rows.sort((a, b) => a.d - b.d);
   // each yard line once, with two points across the picture (full-size pixels)
   const ylines = new Map(); rows.forEach(r => r.marks.forEach(m => { if (m.line && !ylines.has(m.yd)) { const L = m.L, n = Math.hypot(F.w, F.h), sc = F.sc; const a = [L.c * L.r - L.s * n, L.s * L.r + L.c * n], b = [L.c * L.r + L.s * n, L.s * L.r - L.c * n];
     const clip = []; for (let k = 0; k <= 200; k++) { const q = [a[0] + (b[0] - a[0]) * k / 200, a[1] + (b[1] - a[1]) * k / 200]; if (q[0] >= 0 && q[1] >= 0 && q[0] <= F.w && q[1] <= F.h) clip.push(q); } if (clip.length >= 2) ylines.set(m.yd, [clip[0].map(v => v / sc), clip[clip.length - 1].map(v => v / sc)]); } }));
-  const gr = rows.find(r => r.goalYd != null); return { F, rows, ylines, nLines: ylines.size, goal: gr ? { yd: gr.goalYd, dir: gr.goalDir } : null };
+  const gr = rows.find(r => r.goalYd != null); return { F, rows, ylines, oneRow: rows.length < 2, nLines: ylines.size, goal: gr ? { yd: gr.goalYd, dir: gr.goalDir } : null };
 }
 function autoLabel(det, X0, s, swap) { const pts = [], sc = det.F.sc;
   det.rows.forEach((r, i) => { const Y = det.rows.length === 1 ? (swap ? 33.333 : 20) : (i === 0) !== !!swap ? 20 : 33.333; r.marks.forEach(m => { const X = X0 + s * m.yd; if (X < 0 || X > 110) return; if ((Y === 20 || Y === 33.333) && (m.line ? X > 100 : X < 1 || X > 99)) return; pts.push({ px: m.p[0] / sc, py: m.p[1] / sc, X, Y, line: m.line }); }); });
   const lines = []; det.ylines.forEach((seg, yd) => { const X = X0 + s * yd; if (X >= 0 && X <= 110) lines.push({ X, seg }); }); pts.lines = lines; return pts; }
-function autoBest(det) {
+function autoBest(det, extra) {
   // try every labeling; the camera model decides which hash is which; the anchor decides where the numbers start
   const cam0 = camAt(cur), gh = ghostCal(), Hp = cam0 && cam0.H ? cam0.H : gh.length >= 4 ? hOf(gh) : null; const out = [];
   const fr = S.frames[cur] || {}, sb = S.marks.snapBall, ref = fr.ball ? [fr.ball.px, fr.ball.py] : sb && seg(sb.f) === seg(cur) ? [sb.px, sb.py] : [vw / 2, vh / 2];
   for (const s of [1, -1]) for (const swap of [false, true]) for (let X0 = -60; X0 <= 170; X0 += 5) {
-    const pts = autoLabel(det, X0, s, swap); if (pts.length < 4 || new Set(pts.map(p => p.X)).size < 3 || pts.lines.length < 2) continue;
+    const pts = autoLabel(det, X0, s, swap); if (extra) { pts.push({ ...extra, line: true }); } if (pts.length < 4 || new Set(pts.map(p => p.X)).size < 3 || pts.lines.length < 2) continue;
     const H = homogPL(pts, pts.lines); if (!H || !orientOK(H, pts[0].X, pts[0].Y)) continue; const err = pts.reduce((e, p) => { const q = KM.ap(H, p.X, p.Y); return e + Math.hypot(q[0] - p.px, q[1] - p.py); }, 0) / pts.length; if (!(err < 6)) continue; if (!KM.camera(H, vw, vh, null, [pts[0].X, pts[0].Y])) continue;
-    let score = -err; if (Hp) { let e = 0; pts.forEach(p => { const q = KM.ap(Hp, p.X, p.Y); e += Math.hypot(q[0] - p.px, q[1] - p.py); }); score = -e / pts.length; }
+    let score = -err; if (extra) { const q = KM.ap(H, extra.X, extra.Y); score = -Math.hypot(q[0] - extra.px, q[1] - extra.py) * 3 - err;
+      // your spot sits between two yard lines in the picture: its yard number has to sit between theirs
+      const sd = pts.lines.map(l => { const [p1, p2] = l.seg, a = p1[1] - p2[1], b = p2[0] - p1[0], n = Math.hypot(a, b) || 1; return { X: l.X, d: (a * (extra.px - p1[0]) + b * (extra.py - p1[1])) / n }; }).sort((u, v) => u.X - v.X);
+      let lo = -Infinity, hi = Infinity; for (let k = 1; k < sd.length; k++) if (Math.sign(sd[k - 1].d) !== Math.sign(sd[k].d)) { lo = sd[k - 1].X; hi = sd[k].X; }
+      if (lo === -Infinity) { const near = sd.reduce((m, o) => Math.abs(o.d) < Math.abs(m.d) ? o : m, sd[0]); lo = near.X - 5; hi = near.X + 5; }
+      if (extra.X < lo - 0.5 || extra.X > hi + 0.5) score -= 1000; } else if (Hp) { let e = 0; pts.forEach(p => { const q = KM.ap(Hp, p.X, p.Y); e += Math.hypot(q[0] - p.px, q[1] - p.py); }); score = -e / pts.length; }
     else if (det.goal) { const gX = X0 + s * det.goal.yd, gx = S.kType === 'FG' ? 100 : (losX() > 50 ? 100 : 0); // the field side (with hash marks) must be the side away from the end zone
       const fieldSideX = X0 + s * (det.goal.yd - det.goal.dir * 5); score = -Math.abs(gX - gx) * 10 - ((gx === 100 ? fieldSideX < gX : fieldSideX > gX) ? 0 : 500) - err * 0.1; }
     else { const Hi = KM.inv(H), g = KM.ap(Hi, ref[0], ref[1]); score = -Math.abs(g[0] - losX()) - (S.kType === 'KO' ? 0 : Math.abs(g[0] - losX()) * 0) - err * 0.1; }
@@ -751,6 +756,7 @@ function autoBest(det) {
 }
 function autoCal() {
   if (!vw) return; const det = autoDetect(); if (!det || det.why) { toast('Auto-calibrate: ' + (det ? det.why : 'no frame')); return; }
+  if (det.oneRow) { autoP = { f: cur, det, oneRow: true, list: [], i: 0 }; setMode('cal'); render(); toast(`Found ${det.nLines} yard lines but only one row of hash marks. Click one spot you know on the far side — the other hash, a sideline or a painted number — and say what it is; the tool finishes the rest.`); return; }
   const b = autoBest(det); b.fromCam = b.fromCam; if (!b.list.length) { toast('Auto-calibrate found field lines but couldn\'t make them fit — calibrate this frame by hand'); return; }
   autoP = { f: cur, det, list: b.list, i: 0, fromCam: b.fromCam }; setMode('cal'); render();
   toast(`Found ${det.nLines} yard lines and ${det.rows.length} hash row${det.rows.length > 1 ? 's' : ''}. ${b.fromCam ? 'Labeled from the camera so far.' : det.goal ? 'Numbered from the goal line.' : 'Numbers are a guess from the LOS — check them.'} Enter = use it · , and . = shift 5 yds · R = reverse · Esc`);
@@ -763,7 +769,7 @@ function autoAccept() { const a = autoP; if (!a || a.f !== cur) return false; co
     const Y2 = Ys.has(20) ? 33.333 : 20; c.pts.lines.forEach(l => { const q = KM.ap(c.H, l.X, Y2); if (q[0] > 0 && q[1] > 0 && q[0] < vw && q[1] < vh) own.push({ px: q[0], py: q[1], X: l.X, Y: Y2, inh: true }); }); }
     fr.cal = own.length >= 4 && new Set(own.map(p => p.X)).size >= 2 && new Set(own.map(p => p.Y)).size >= 2 ? own : c.pts.map(p => ({ px: p.px, py: p.py, X: p.X, Y: p.Y })); } delete fr.noCal; delete fr.age; fr.cal.forEach(p => learn('field', p.px, p.py, { X: p.X, Y: p.Y })); if (old && old.length >= 4) spreadFix(cur, old, fr.cal);
   autoP = null; for (const k in camCache) delete camCache[k]; render(); toast(`Calibrated frame ${cur} from ${fr.cal.length} yard-line points (fit to ${c.pts.length} marks) — drag any that are off`); return true; }
-function drawAuto() { const a = autoP; if (!a || a.f !== cur) return; const c = a.list[a.i]; ctx.save();
+function drawAuto() { const a = autoP; if (!a || a.f !== cur) return; if (a.oneRow) { ctx.save(); ctx.fillStyle = '#ff9f1a'; const sc = a.det.F.sc; a.det.rows.forEach(r => r.marks.forEach(m => { const [x, y] = toScr(m.p[0] / sc, m.p[1] / sc); ctx.beginPath(); ctx.arc(x, y, m.line ? 5 : 2.5, 0, 7); ctx.fill(); })); ctx.restore(); return; } const c = a.list[a.i]; ctx.save();
   // the 5-yard grid this labeling implies
   ctx.strokeStyle = 'rgba(255,159,26,.85)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
   for (let X = 0; X <= 110; X += 5) { ctx.beginPath(); let st = false; for (let Y = 0; Y <= 53.34; Y += 2.67) { const q = KM.ap(c.H, X, Y), [x, y] = toScr(q[0], q[1]); if (!isFinite(x)) continue; if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y); } ctx.stroke(); }
@@ -1063,6 +1069,7 @@ function hint() {
   const cam = camAt(cur), fr = S.frames[cur] || {}; let t;
   if (live && live.view === 'preview') t = live.recording ? '<b>Recording.</b> Play the kick in DVSport at normal speed, then come back and press Stop.' : '<b>Watching your screen.</b> Drag a box around the DVSport video (optional), press Record, play the kick in DVSport, then press Stop.';
   else if (!vw) t = 'Click <b>Watch screen</b> and pick the DVSport window.';
+  else if (autoP && autoP.f === cur && autoP.oneRow) t = `<b>Auto-calibrate — one more spot:</b> only one row of hash marks is in view. Click a spot you know on the far side (other hash, sideline or a number) and label it · <b>Esc</b> to cancel`;
   else if (autoP && autoP.f === cur) { const c = autoP.list[autoP.i]; t = `<b>Auto-calibrate:</b> does the orange grid sit on the lines${autoP.fromCam ? '' : ' and are the yard numbers right'}? <b>Enter</b> = use it · <b>,</b> / <b>.</b> = shift 5 yds (now ${fmtYd(c.pts[0].X)} …) · <b>R</b> = reverse direction · <b>Esc</b>`; }
   else if (doubt && doubt.f === cur) t = doubt.kind === 'ball' ? `<b>Paused — ${esc(doubt.why)}.</b> ${doubt.cand ? '<b>Enter</b> if the orange ring is the ball, or click the ball, then <b>Enter</b>.' : 'Click the ball, then <b>Enter</b>.'} <b>V</b> = can't see it · <b>Esc</b> = stop` : `<b>Paused — ${esc(doubt.why)}.</b> Drag the light-blue points onto their lines, then <b>Enter</b> to keep going (Enter alone if they already sit right) · <b>Esc</b> = stop`;
   else if (mode === 'cal' && ((fr.cal && fr.cal[0] && fr.cal[0].auto && fr.cal.length >= 4) || (!(fr.cal && fr.cal.length) && ghostCal().length >= 4))) t = `<b>Calibrate:</b> light-blue points come from the followed camera — <b>drag any that are off</b> onto their lines (this frame becomes a keyframe), or click to add one.`;
