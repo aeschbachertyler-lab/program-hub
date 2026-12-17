@@ -9,8 +9,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-body{margin:0}
-
 /* VOICE everyday/game: a phone drill a player runs between classes
    IDEA the install sheet's front diagrams, played against the clock like a QB read trainer
    PICTURE the field with the front drawn in RMU notation, point LB in orange, you in RMU blue
@@ -1198,6 +1196,95 @@ const POSE={
   block:(ph)=>({hip:[.75+.15*Math.sin(ph),.75-.15*Math.sin(ph)],knee:[1.15,1.15],lean:.65,sh:[1.45,1.45],el:[-.25,-.25],splay:.16,shOut:.12,look:.45}),
   run:(ph,sp)=>{const a=Math.min(1,sp),s1=Math.sin(ph),s2=Math.sin(ph+Math.PI);return{hip:[.25+.85*a*s1,.25+.85*a*s2],knee:[.35+a*(.9+.7*Math.max(0,-s1)),.35+a*(.9+.7*Math.max(0,-s2))],lean:.25+.25*a,sh:[-.9*a*s1,-.9*a*s2],el:[-1.4,-1.4],look:.15}},
   back:(ph,sp)=>{const a=Math.min(1,sp),s1=Math.sin(ph);return{hip:[.55+.35*a*s1,.55-.35*a*s1],knee:[1+.35*a*Math.max(0,-s1),1+.35*a*Math.max(0,s1)],lean:.4,sh:[.25-.5*a*s1,.25+.5*a*s1],el:[-1.3,-1.3],look:.3}}};
+const XB_URL='xbot.js';
+// ----- motion-capture players (Xbot, a Mixamo-rigged mannequin with recorded idle / walk / run).
+// Stances, blocks and backpedal are posed on top of the recorded clips, bone by bone.
+const XB={g:null,loading:false,failed:false,cbs:[],geo:{},s:1.12};window.XBS=XB;window.CAMS=()=>CAM;
+function needXbot(cb){if(XB.g){cb();return}if(XB.failed)return;XB.cbs.push(cb);if(XB.loading)return;XB.loading=true;
+  const fail=()=>{XB.loading=false;XB.failed=true;XB.cbs=[]};
+  const js=(src,ok)=>{if(src.test&&src.test()){ok();return}const s=document.createElement('script');s.src=src.url;s.onload=ok;s.onerror=fail;document.head.appendChild(s)};
+  const base='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/';
+  js({url:base+'loaders/GLTFLoader.js',test:()=>THREE.GLTFLoader},()=>js({url:base+'utils/SkeletonUtils.js',test:()=>THREE.SkeletonUtils},()=>js({url:XB_URL,test:()=>window.XBOT_B64},()=>{
+    try{const bin=Uint8Array.from(atob(window.XBOT_B64),c=>c.charCodeAt(0)).buffer;
+      new THREE.GLTFLoader().parse(bin,'',g=>{XB.g=g;XB.clips={};g.animations.forEach(a=>XB.clips[a.name]=a);XB.loading=false;const c=XB.cbs;XB.cbs=[];c.forEach(f=>f())},fail)}catch(e){fail()}})))}
+// paint the uniform by the bone each vertex follows: jersey, pants, socks, skin, gloves, shoes
+function xbGeo(src,skel,o,dark){const key=src.uuid+(dark?'d':'')+'|'+[o.jersey,o.pants,o.sock,o.skin,o.glove].join(',');if(XB.geo[key])return XB.geo[key];
+  const g=src.clone(),si=g.attributes.skinIndex,sw=g.attributes.skinWeight,n=si.count,col=new Float32Array(n*3),C=new THREE.Color();
+  const part=nm=>/Head|Neck/.test(nm)?o.skin:/ForeArm/.test(nm)?o.skin:/Hand/.test(nm)?o.glove:/Arm|Spine|Shoulder/.test(nm)?o.jersey:/Hips|UpLeg/.test(nm)?o.pants:/Leg/.test(nm)?o.sock:/Foot|Toe/.test(nm)?0x111216:o.jersey;
+  for(let v=0;v<n;v++){let b=0,w=-1;for(let k=0;k<4;k++){const wk=[sw.getX(v),sw.getY(v),sw.getZ(v),sw.getW(v)][k];if(wk>w){w=wk;b=[si.getX(v),si.getY(v),si.getZ(v),si.getW(v)][k]}}
+    C.set(part(skel.bones[b]?skel.bones[b].name:''));if(dark)C.multiplyScalar(.78);col.set([C.r,C.g,C.b],v*3)}
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));return XB.geo[key]=g}
+function xbPlayer(o){const T=THREE,root=new T.Group(),body=T.SkeletonUtils.clone(XB.g.scene);
+  body.rotation.y=Math.PI;body.scale.setScalar(XB.s);root.add(body);const B={};
+  body.traverse(c=>{if(c.isBone)B[c.name.replace('mixamorig','')]=c;
+    if(c.isSkinnedMesh){c.geometry=xbGeo(c.geometry,c.skeleton,o,/Joint/.test(c.name+c.material.name));c.material=new T.MeshLambertMaterial({vertexColors:true,skinning:true});c.frustumCulled=false;c.raycast=()=>{}}});
+  const mixer=new T.AnimationMixer(body),acts={};for(const k of['idle','walk','run']){const a=mixer.clipAction(XB.clips[k]);a.play();a.setEffectiveWeight(0);acts[k]=a}
+  root.updateMatrixWorld(true);const ws=new T.Vector3();
+  // helmet with a facemask, on the head bone
+  const hg=new T.Group();B.Head.getWorldScale(ws);hg.scale.setScalar(1/ws.x);hg.position.set(0,9,1.5);B.Head.add(hg);
+  const hel=new T.Mesh(CG('xhel',()=>new T.SphereGeometry(.15,18,14)),CM(o.helmet));hel.scale.set(.93,1,1.1);hg.add(hel);
+  const stripe=new T.Mesh(CG('xstripe',()=>new T.BoxGeometry(.03,.02,.3)),CM(o.stripe));stripe.position.set(0,.148,-.01);hg.add(stripe);
+  for(const yy of[-.03,-.08]){const bar=new T.Mesh(CG('xbar',()=>new T.TorusGeometry(.115,.011,6,16,Math.PI)),CM(0x9aa0a6));bar.position.set(0,yy,.09);bar.rotation.set(-Math.PI/2,0,0);hg.add(bar)}
+  // shoulder pads and numbers, on the upper spine
+  const pg=new T.Group();B.Spine2.getWorldScale(ws);pg.scale.setScalar(1/ws.x);B.Spine2.add(pg);
+  const pads=new T.Mesh(CG('xpads',()=>new T.SphereGeometry(.3,16,10,0,Math.PI*2,0,Math.PI/2)),CM(o.jersey));pads.position.set(0,.07,0);pads.scale.set(.95,.45,.78);pg.add(pads);
+  const tex=labelTex(o.label,o.ink);for(const side of[1,-1]){const p=new T.Mesh(CG('xnum',()=>new T.PlaneGeometry(.3,.3)),new T.MeshBasicMaterial({map:tex,transparent:true}));p.position.set(0,-.04,side*.155);if(side<0)p.rotation.y=Math.PI;pg.add(p)}
+  // easy to tap, and a shadow on the grass
+  const hit=new T.Mesh(CG('xhit',()=>new T.CylinderGeometry(.45,.45,2.1,8)),new T.MeshBasicMaterial({visible:false}));hit.position.y=1.05;root.add(hit);
+  const shadow=new T.Mesh(CG('shadow',()=>new T.CircleGeometry(.5,18)),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.3,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.015;shadow.scale.set(1,1.3,1);root.add(shadow);
+  root.userData.xb={body,B,mixer,acts};return root}
+// turn a bone about an axis of the player's own body (x = side to side, y = up, z = forward)
+const XQ={a:null,b:null,c:null};
+function xbTurn(xb,name,ax,ang){const b=xb.B[name];if(!b||!ang)return;const T=THREE;XQ.a=XQ.a||new T.Quaternion();XQ.b=XQ.b||new T.Quaternion();
+  const pq=XQ.a.set(0,0,0,1);for(let o=b.parent;o&&o!==xb.body;o=o.parent)pq.premultiply(o.quaternion);
+  XQ.c=XQ.c||new T.Quaternion();const q=XQ.b.setFromAxisAngle(ax,ang),inv=XQ.c.copy(pq).invert();b.quaternion.premultiply(inv.multiply(q).multiply(pq))}
+// a pose is a list of [bone, axis, angle]; x+ on a thigh lifts it forward, x+ on a shin bends the knee, x+ on the spine leans forward
+const XAX={x:null,y:null,z:null};
+function xbAx(k){const T=THREE;if(!XAX.x){XAX.x=new T.Vector3(1,0,0);XAX.y=new T.Vector3(0,1,0);XAX.z=new T.Vector3(0,0,1)}return XAX[k]}
+const XSIGN={UpLeg:-1,Leg:1,Spine:1,Spine1:1,Spine2:1,Neck:-1,Head:-1,Arm:-1,ForeArm:-1,Hips:1};
+function xbApply(xb,pose,w){if(!pose||!(w>0))return;for(const[bone,ax,ang]of pose){const base=bone.replace(/^(Left|Right)/,'');const s=ax==='x'?(XSIGN[base]||1):1;xbTurn(xb,bone,xbAx(ax),s*ang*w)}}
+const XPOSE={
+  // three-point: flat back, hips a touch above the shoulders, down hand under the eyes, eyes up
+  three:f=>[['Hips','x',1.3],['Spine','x',.12],['Spine1','x',.1],['Spine2','x',.08],['Neck','x',.95],['Head','x',.65],
+    ['LeftUpLeg','x',2.3],['RightUpLeg','x',2.1],['LeftLeg','x',1.95],['RightLeg','x',1.7],['LeftUpLeg','z',-.16],['RightUpLeg','z',.16],
+    [f?'LeftArm':'RightArm','x',1.6],[f?'LeftForeArm':'RightForeArm','x',0],[f?'RightArm':'LeftArm','x',.9],[f?'RightForeArm':'LeftForeArm','x',1.2]],
+  two:()=>[['Hips','x',.75],['Spine','x',.12],['Spine1','x',.1],['Neck','x',.6],['Head','x',.35],['LeftUpLeg','x',1.5],['RightUpLeg','x',1.5],['LeftLeg','x',1.15],['RightLeg','x',1.15],
+    ['LeftUpLeg','z',-.12],['RightUpLeg','z',.12],['LeftArm','x',1.0],['RightArm','x',1.0],['LeftForeArm','x',.9],['RightForeArm','x',.9]],
+  wr:()=>[['Hips','x',.3],['Spine','x',.1],['Neck','x',.3],['Head','x',.15],['LeftUpLeg','x',1.0],['RightUpLeg','x',.2],['LeftLeg','x',1.0],['RightLeg','x',.65],
+    ['LeftArm','x',.6],['RightArm','x',-.2],['LeftForeArm','x',1.4],['RightForeArm','x',1.4]],
+  db:()=>[['Hips','x',.35],['Spine','x',.1],['Spine1','x',.08],['Neck','x',.3],['Head','x',.12],['LeftUpLeg','x',1.0],['RightUpLeg','x',1.0],['LeftLeg','x',1.05],['RightLeg','x',1.05],['LeftUpLeg','z',-.1],['RightUpLeg','z',.1],
+    ['LeftArm','x',.5],['RightArm','x',.5],['LeftForeArm','x',1.4],['RightForeArm','x',1.4]],
+  qbC:()=>[['Hips','x',.4],['Spine','x',.2],['Spine1','x',.15],['Neck','x',.45],['Head','x',.3],['LeftUpLeg','x',1.05],['RightUpLeg','x',1.05],['LeftLeg','x',1.0],['RightLeg','x',1.0],['LeftUpLeg','z',-.1],['RightUpLeg','z',.1],['LeftArm','x',1.45],['RightArm','x',1.45],['LeftForeArm','x',.25],['RightForeArm','x',.25]],
+  stand:()=>[['Hips','x',.15],['LeftUpLeg','x',.45],['RightUpLeg','x',.45],['LeftLeg','x',.5],['RightLeg','x',.5],['LeftArm','x',.35],['RightArm','x',.35],['LeftForeArm','x',1.2],['RightForeArm','x',1.2]],
+  // blocking: sit the hips, back flat and leaning in, hands inside and up into the chest plate
+  block:()=>[['Hips','x',.9],['Spine','x',.15],['Spine1','x',.12],['Neck','x',.6],['Head','x',.35],['LeftUpLeg','x',1.25],['RightUpLeg','x',1.25],['LeftLeg','x',.95],['RightLeg','x',.95],['LeftUpLeg','z',-.12],['RightUpLeg','z',.12],
+    ['LeftArm','x',1.7],['RightArm','x',1.7],['LeftArm','z',.3],['RightArm','z',-.3],['LeftForeArm','x',.75],['RightForeArm','x',.75]],
+  // backpedal: weight on the balls of the feet, chest over the knees, eyes up
+  back:()=>[['Hips','x',.35],['Spine','x',.1],['Neck','x',.35],['Head','x',.15],['LeftUpLeg','x',.75],['RightUpLeg','x',.75],['LeftLeg','x',.7],['RightLeg','x',.7],['LeftArm','x',.45],['RightArm','x',.45],['LeftForeArm','x',1.2],['RightForeArm','x',1.2]]};
+// ground the feet: after posing, put the lowest foot (or the down hand) on the turf
+const XV=[null,null];
+function xbGround(xb,hand){const T=THREE;XV[0]=XV[0]||new T.Vector3();xb.body.position.y=0;xb.body.updateMatrixWorld(true);let lo=9;
+  for(const n of['LeftToeBase','RightToeBase','LeftFoot','RightFoot'].concat(hand?['LeftHand','RightHand']:[])){xb.B[n].getWorldPosition(XV[0]);xb.body.parent&&xb.body.parent.worldToLocal(XV[0]);lo=Math.min(lo,XV[0].y-(n.includes('Hand')?.05:n.includes('Toe')?.02:.1))}
+  xb.body.position.y=-lo}
+// set one player's body for this moment. mode: stance | run | block | back | stand. dist = yards run so far (drives the stride), sp = speed
+function xbDrive(m,mode,o){const xb=m.userData.xb;if(!xb)return;const A=xb.acts,run=o.sp>0?Math.min(1,Math.max(0,(o.sp-1)/1.5)):0;
+  let wI=0,wW=0,wR=0,tW=0,tR=0,tI=(o.seed||0)*.37%2.5;
+  if(mode==='run'){wR=run;wW=1-run;tW=(o.dist/1.7)%1*A.walk.getClip().duration;tR=(o.dist/3.4)%1*A.run.getClip().duration}
+  else if(mode==='back'){wW=1;tW=(1-(o.dist/1.3)%1)*A.walk.getClip().duration}
+  else if(mode==='block'){wW=.45;wI=.55;tW=((o.t||0)*1.1+(o.seed||0)*.3)%1*A.walk.getClip().duration}
+  else wI=1;
+  // the mixer only writes a bone when the clip value changes, so undo last frame's pose turns first, then keep a clean copy
+  const TB=XB.touch||(XB.touch=['Hips','Spine','Spine1','Spine2','Neck','Head','LeftUpLeg','RightUpLeg','LeftLeg','RightLeg','LeftArm','RightArm','LeftForeArm','RightForeArm']);
+  if(xb.saved)TB.forEach((n,i)=>xb.B[n].quaternion.copy(xb.saved[i]));
+  A.idle.setEffectiveWeight(wI);A.walk.setEffectiveWeight(wW);A.run.setEffectiveWeight(wR);A.idle.time=tI;A.walk.time=tW;A.run.time=tR;xb.mixer.update(0);
+  xb.saved=xb.saved||TB.map(()=>new THREE.Quaternion());TB.forEach((n,i)=>xb.saved[i].copy(xb.B[n].quaternion));
+  const off=o.off||0;// 1 = still in the stance, falls to 0 as he gets off the ball
+  if(mode==='block')xbApply(xb,XPOSE.block(),1-off);
+  if(mode==='back')xbApply(xb,XPOSE.back(),1-off);
+  if(mode==='stand')xbApply(xb,XPOSE.stand(),1-off);
+  if(mode==='run')xbApply(xb,[['Spine','x',.12*run],['Spine1','x',.1*run]],1-off);
+  if(off>0&&o.stance)xbApply(xb,XPOSE[o.stance](o.f),off);
+  xbGround(xb,o.stance==='three'&&off>.5)}
 function camRole(p){if(p.team==='o'){if(['LT','LG','C','RG','RT'].includes(p.key))return 'three';if(p.l==='Q')return p.y0>-2.6?'qbC':'stand';if(p.l==='T')return 'two';
     if((p.l==='Y'||p.l==='H')&&p.y0>-1.2&&Math.abs(p.x0)<8)return 'three';if(Math.abs(p.x0)>9)return 'wr';return 'two'}
   if(p.dl||p.y0<1.6)return 'three';if(p.y0<7)return 'two';return 'db'}
@@ -1205,26 +1292,32 @@ function camRing(color){const T=THREE,m=new T.Mesh(new T.TorusGeometry(.62,.07,8
 function camGather(lk,lv,live){
   const MS=lk.mir?-1:1,defs=FR[lk.front]||[],out=[],me=lk.me||'Y',tap=lk.type==='tap',hide=tap&&S.phase!=='fb',t2=Math.max(0,(lv||0)-.06);
   FM[lk.form].p.forEach(([l,x,y,te,key])=>{const x0=x,y0=y;let px=x,py=y;if(live){const sp=oSpec(lk,l,key);[x,y]=lpos(sp,x0,y0,lv);[px,py]=lpos(sp,x0,y0,t2)}
-    out.push({k:'o'+(l||key),team:'o',l,key,x:MS*x,y,vx:MS*(x-px),vy:y-py,x0:MS*x0,y0,label:olName(lk,l,key),me:l===me})});
+    out.push({k:'o'+(l||key),team:'o',l,key,path:live?(t=>lpos(oSpec(lk,l,key),x0,y0,t)):null,x:MS*x,y,vx:MS*(x-px),vy:y-py,x0:MS*x0,y0,label:olName(lk,l,key),me:l===me})});
   defs.forEach(([l,x,y,f],i)=>{const x0=x,y0=y;let px=x,py=y;if(live){const sp=dSpec(lk,l,defs[i]);[x,y]=lpos(sp,x0,y0,lv);[px,py]=lpos(sp,x0,y0,t2)}
-    const ff0=hide&&f==='p'?'':f,ff=ff0==='p'&&MS*x<0?'y':ff0;out.push({k:'d'+i,i,team:'d',l,x:MS*x,y,vx:MS*(x-px),vy:y-py,x0:MS*x0,y0,dl:!!defs[i][5],label:l,f:ff})});
+    const ff0=hide&&f==='p'?'':f,ff=ff0==='p'&&MS*x<0?'y':ff0;out.push({k:'d'+i,i,team:'d',l,path:live?(t=>lpos(dSpec(lk,l,defs[i]),x0,y0,t)):null,x:MS*x,y,vx:MS*(x-px),vy:y-py,x0:MS*x0,y0,dl:!!defs[i][5],label:l,f:ff})});
   return out}
+function camDist(m,p,lv){if(!p.path||!(lv>0))return 0;let tb=m.userData.dtab;
+  if(!tb){tb=[0];let a=p.path(0);for(let i=1;i<=80;i++){const b=p.path(i*.025);tb.push(tb[i-1]+Math.hypot(b[0]-a[0],b[1]-a[1]));a=b}m.userData.dtab=tb}
+  const f=Math.min(80,lv/.025),i=Math.floor(f);return tb[i]+(i<80?(tb[i+1]-tb[i])*(f-i):0)}
 function camAnimate(P,lv){
   const offs=P.filter(p=>p.team==='o'),defs=P.filter(p=>p.team==='d');
-  P.forEach((p,n)=>{const m=CAM.meshes[p.k];if(!m)return;const rig=m.userData.rig,sp=Math.hypot(p.vx,p.vy)/.06,base=p.team==='o'?0:Math.PI;
+  P.forEach((p,n)=>{const m=CAM.meshes[p.k];if(!m)return;const rig=m.userData.rig,xb=m.userData.xb,sp=Math.hypot(p.vx,p.vy)/.06,base=p.team==='o'?0:Math.PI;
     const foes=p.team==='o'?defs:offs,near=foes.reduce((b,q)=>{const d=Math.hypot(q.x-p.x,q.y-p.y);return d<b[0]?[d,q]:b},[9,null]);
-    let pose,head=base;
-    if(!(lv>0))pose=POSE[camRole(p)](n%2);
-    else if(near[1]&&near[0]<.95&&(p.team==='o'?['LT','LG','C','RG','RT','Y','H'].includes(p.key||p.l):true)&&sp<2.2){pose=POSE.block(lv*9+n);head=Math.atan2(-(near[1].x-p.x),near[1].y-p.y)}
+    let pose,head=base,mode='stand';
+    if(!(lv>0)){mode='stance';pose=!xb&&POSE[camRole(p)](n%2)}
+    else if(near[1]&&near[0]<.95&&(p.team==='o'?['LT','LG','C','RG','RT','Y','H'].includes(p.key||p.l):true)&&sp<2.2){mode='block';pose=!xb&&POSE.block(lv*9+n);head=Math.atan2(-(near[1].x-p.x),near[1].y-p.y)}
     else if(sp>.35){const fwd=p.team==='o'?p.vy:-p.vy,backpedal=p.team==='d'&&!p.dl&&fwd<-.02&&Math.abs(p.vy)>Math.abs(p.vx)*.6;
-      pose=backpedal?POSE.back(lv*16+n,sp/3):POSE.run(lv*16+n,sp/2.5);head=backpedal?base:Math.atan2(-p.vx,p.vy)}
-    else pose=POSE.stand();
+      mode=backpedal?'back':'run';pose=!xb&&(backpedal?POSE.back(lv*16+n,sp/3):POSE.run(lv*16+n,sp/2.5));head=backpedal?base:Math.atan2(-p.vx,p.vy)}
+    else pose=!xb&&POSE.stand();
     // heading: yaw so the body faces (and runs) the right way. 0 faces -Z (downfield for the offense).
-    camPose(rig,pose);m.rotation.y=head})}
+    if(xb){const off=!(lv>0)?1:lv<.16?1-lv/.16:0;xbDrive(m,mode,{sp,dist:camDist(m,p,lv),t:lv,seed:n,off:off*off*(3-2*off),stance:camRole(p),f:n%2})}
+    else camPose(rig,pose);
+    m.rotation.y=head})}
 function camRender(lk,lv,live){
   const host=$('fig3');if(!host)return;
   if(!window.THREE){needThree(()=>{camInit();draw()});return}
   if(!CAM.r)camInit();
+  if(!XB.g&&!XB.failed)needXbot(()=>{CAM.repKey='';draw()});
   const T=THREE,W=host.clientWidth,H=host.clientHeight;if(!W||!H)return;
   CAM.r.setSize(W,H,false);const asp=W/H;CAM.cam.aspect=asp;
   // keep about 78 degrees side to side, so a phone held upright still sees the whole line
@@ -1236,7 +1329,7 @@ function camRender(lk,lv,live){
     if(!m){const skins=[0xf0c8a0,0xc68a5e,0x8a5a3c,0x5a3a26,0xd9a77c],sk=skins[(p.k.charCodeAt(1)+p.k.length*3)%skins.length];
       const o=p.team==='o'?{jersey:p.me?0x1f3a8a:0xf4f6f0,pants:0xe6e6e6,sock:p.me?0x1f3a8a:0xe51937,helmet:p.me?0x1f3a8a:0x14234b,stripe:p.me?0xffffff:0xe51937,skin:sk,ink:p.me?'#ffffff':'#14234b',label:p.me?'Y':(p.label||'')}
       :{jersey:p.f==='p'?0xf39a32:p.f==='y'?0xe3c933:p.f==='z'?0xe5a9a2:0xc8102e,pants:0x1c2340,sock:0x1c2340,helmet:p.f==='p'?0xa3530c:p.f==='y'?0x8f7f12:0x7d0b1c,stripe:0xffffff,skin:sk,ink:p.f?'#14234b':'#ffffff',label:p.label};
-      m=camPlayer(o);Object.assign(m.userData,{i:p.i,team:p.team});if(p.me){const ring=camRing(0xa9c0ff);m.add(ring);m.userData.meRing=ring}
+      o.glove=0x1b1b1b;m=XB.g?xbPlayer(o):camPlayer(o);Object.assign(m.userData,{i:p.i,team:p.team});if(p.me){const ring=camRing(0xa9c0ff);m.add(ring);m.userData.meRing=ring}
       CAM.sc.add(m);CAM.meshes[p.k]=m}
     m.position.set(p.x,0,-p.y);
     if(m.userData.res){m.remove(m.userData.res);m.userData.res=null}
