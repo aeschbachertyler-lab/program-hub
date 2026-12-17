@@ -1046,6 +1046,8 @@ function man(r,jer,hel,ink,label,fs,o={}){
   return s;
 }
 let DV=null;
+// Linemen are named by where they stand on the screen: on a flipped (left-side) play the field's LT is drawn on the right, so he reads RT.
+const olName=(lk,l,key)=>{if(!(key&&key!=='Y'))return l;return lk.mir?({LT:'RT',LG:'RG',RG:'LG',RT:'LT'}[key]||key):key};
 function draw(){
   const lk=cur(),c3=!!(S.cam&&S.phase!=='edit'&&S.phase!=='idle'&&lk.type==='live');
   $('fig3').hidden=!c3;$('camSw').hidden=!c3;$('camHint').hidden=!c3||!!(CAM&&(CAM.yaw||CAM.pitch))||S.phase==='fb';document.querySelector('.board').classList.toggle('cam',c3);if(!c3)$('camMsg').hidden=true;
@@ -1077,7 +1079,7 @@ function draw(){
     if(live)[x,y]=lpos(oSpec(lk,l,key),x,y,lv);
     if(!inView(x,y))return;
     const px=X(x),py=Y(y),sd=key&&shade[key];
-    g+=`<g transform="translate(${px},${py})">${man(r,te?'var(--me)':'var(--chalk)',te?'#ffffff':'#14234b',te?'#fff':'#14234b',key&&key!=='Y'?'':l,lfs(l),{shade:sd,ring:te})}</g>`;
+    g+=`<g transform="translate(${px},${py})">${man(r,te?'var(--me)':'var(--chalk)',te?'#ffffff':'#14234b',te?'#fff':'#14234b',olName(lk,l,key),lfs(olName(lk,l,key)),{shade:sd,ring:te})}</g>`;
   });
   defs.forEach(([l,x,y,f,blz],i)=>{
     if(live)[x,y]=lpos(dSpec(lk,l,defs[i]),x,y,lv);
@@ -1151,7 +1153,7 @@ function camRing(color){const T=THREE,m=new T.Mesh(new T.TorusGeometry(.62,.07,8
 function camGather(lk,lv,live){
   const MS=lk.mir?-1:1,defs=FR[lk.front]||[],out=[],me=lk.me||'Y',tap=lk.type==='tap',hide=tap&&S.phase!=='fb';
   FM[lk.form].p.forEach(([l,x,y,te,key])=>{if(live)[x,y]=lpos(oSpec(lk,l,key),x,y,lv);
-    const isMe=l===me;out.push({k:'o'+(l||key),team:'o',x:MS*x,y,label:key&&key!=='Y'?'':l,me:isMe})});
+    const isMe=l===me;out.push({k:'o'+(l||key),team:'o',x:MS*x,y,label:olName(lk,l,key),me:isMe})});
   defs.forEach(([l,x,y,f],i)=>{if(live)[x,y]=lpos(dSpec(lk,l,defs[i]),x,y,lv);
     const ff0=hide&&f==='p'?'':f,ff=ff0==='p'&&MS*x<0?'y':ff0;out.push({k:'d'+i,i,team:'d',x:MS*x,y,label:l,f:ff})});
   return out}
