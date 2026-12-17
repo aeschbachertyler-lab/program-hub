@@ -78,7 +78,7 @@ label.f{display:grid;gap:2px;font-size:12px;font-weight:600;color:var(--mute);te
 .picrow{display:flex;gap:6px}.picrow img{width:100%;max-width:240px;aspect-ratio:1;object-fit:cover;border-radius:6px;background:#000}
 table.cmp{border-collapse:collapse;font-size:13px;width:100%}table.cmp td,table.cmp th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}table.cmp th{position:sticky;top:0;background:#fff}
 </style></head><body>
-<header><h1>Kick Flight Tracker</h1><span class="sub">FG · PAT · Punt · Kickoff — game film, one angle at a time</span>
+<header><h1>Kick Flight Tracker</h1><span class="sub">FG · PAT · Punt · Kickoff — game film, one angle at a time · <span id="ver">version /*VER*/</span></span>
 <span style="margin-left:auto" class="bar"><button id="libAdd" title="Save this kick's strike picture, steps, flight and numbers so you can compare kicks">Add to library</button><button id="libCmp">Compare kicks</button><button id="saveS">Save session</button><label class="btn" for="openS">Open session</label><input type="file" id="openS" accept=".json" hidden></span></header>
 <main>
 <section>
@@ -102,8 +102,8 @@ table.cmp{border-collapse:collapse;font-size:13px;width:100%}table.cmp td,table.
     <div class="bar" style="margin-top:8px">
       <div class="seg"><button id="mCal">Calibrate</button><button id="mBall">Ball</button><button id="mMark">Measure</button></div>
       <select id="markSel" hidden style="max-width:230px"></select>
-      <button id="follow" title="Carry this frame's calibration through the whole camera angle as the camera pans">Follow camera</button><button id="track" class="primary">Track ball from here</button>
-      <button id="stopT" hidden>Stop</button>
+      <button id="autoBtn" title="Find the yard lines and hash marks on this frame and calibrate it — you confirm (A)">Auto (A)</button><button id="follow" title="Carry this frame's calibration through the whole camera angle as the camera pans">Follow (F)</button><button id="track" class="primary">Track ball</button>
+      <button id="stopT" hidden>Stop</button><label id="lConfirm" title="Ball tracking stops on every frame and shows where it thinks the ball is: Enter = yes, or click the ball. Slower, but nothing is guessed." style="display:flex;gap:4px;align-items:center;font-size:12px;white-space:nowrap"><input type="checkbox" id="confirmEach">Check each</label>
       <button id="delP" title="Remove the point under the mouse on this frame (Delete)">Delete</button><button id="clrAuto">Clear tracking ▸</button><button id="clrF" title="Remove calibration and ball on this frame">Clear frame</button>
       <button id="undo">Undo</button>
     </div>

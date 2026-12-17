@@ -78,7 +78,7 @@ label.f{display:grid;gap:2px;font-size:12px;font-weight:600;color:var(--mute);te
 .picrow{display:flex;gap:6px}.picrow img{width:100%;max-width:240px;aspect-ratio:1;object-fit:cover;border-radius:6px;background:#000}
 table.cmp{border-collapse:collapse;font-size:13px;width:100%}table.cmp td,table.cmp th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}table.cmp th{position:sticky;top:0;background:#fff}
 </style></head><body>
-<header><h1>Kick Flight Tracker</h1><span class="sub">FG · PAT · Punt · Kickoff — game film, one angle at a time</span>
+<header><h1>Kick Flight Tracker</h1><span class="sub">FG · PAT · Punt · Kickoff — game film, one angle at a time · <span id="ver">version Dec 17 17:13</span></span>
 <span style="margin-left:auto" class="bar"><button id="libAdd" title="Save this kick's strike picture, steps, flight and numbers so you can compare kicks">Add to library</button><button id="libCmp">Compare kicks</button><button id="saveS">Save session</button><label class="btn" for="openS">Open session</label><input type="file" id="openS" accept=".json" hidden></span></header>
 <main>
 <section>
@@ -102,8 +102,8 @@ table.cmp{border-collapse:collapse;font-size:13px;width:100%}table.cmp td,table.
     <div class="bar" style="margin-top:8px">
       <div class="seg"><button id="mCal">Calibrate</button><button id="mBall">Ball</button><button id="mMark">Measure</button></div>
       <select id="markSel" hidden style="max-width:230px"></select>
-      <button id="follow" title="Carry this frame's calibration through the whole camera angle as the camera pans">Follow camera</button><button id="track" class="primary">Track ball from here</button>
-      <button id="stopT" hidden>Stop</button>
+      <button id="autoBtn" title="Find the yard lines and hash marks on this frame and calibrate it — you confirm (A)">Auto (A)</button><button id="follow" title="Carry this frame's calibration through the whole camera angle as the camera pans">Follow (F)</button><button id="track" class="primary">Track ball</button>
+      <button id="stopT" hidden>Stop</button><label id="lConfirm" title="Ball tracking stops on every frame and shows where it thinks the ball is: Enter = yes, or click the ball. Slower, but nothing is guessed." style="display:flex;gap:4px;align-items:center;font-size:12px;white-space:nowrap"><input type="checkbox" id="confirmEach">Check each</label>
       <button id="delP" title="Remove the point under the mouse on this frame (Delete)">Delete</button><button id="clrAuto">Clear tracking ▸</button><button id="clrF" title="Remove calibration and ball on this frame">Clear frame</button>
       <button id="undo">Undo</button>
     </div>
@@ -380,11 +380,11 @@ async function followCam(start, quiet, tasksIn) {
   const [A, B] = segRange(seg(f0)); push(); tracking = true; $('follow').hidden = true; $('stopT').hidden = false;
   // clear old automatic calibrations in this angle (not when continuing after a pause)
   if (!tasksIn) for (let f = A; f <= B; f++) { const fr = S.frames[f]; if (!fr) continue; if (fr.cal && fr.cal[0] && fr.cal[0].auto) delete fr.cal; delete fr.noCal; delete fr.age; }
-  let done = 0, stopWhy = ''; const clash = [], tasks = tasksIn || [{ start: f0, dir: 1 }, { start: f0, dir: -1 }];
+  let done = 0, locks = 0, stopWhy = ''; const clash = [], tasks = tasksIn || [{ start: f0, dir: 1 }, { start: f0, dir: -1 }];
   taskLoop: for (let ti = 0; ti < tasks.length; ti++) { const dir = tasks[ti].dir, s0 = tasks[ti].start; if (!manual(s0)) continue;
     // measure each frame against a fixed reference frame (the anchor), so a still camera adds no drift at all;
     // move the anchor forward only once the camera has really moved
-    await seek(s0); let gA = gray(), smA = smallGray(img || vid), calA = frameCal(s0).map(p => ({ ...p })), base = s0, cal = calA, guess = [0, 0], age = 0, prevG = gA, prevCal = calA;
+    await seek(s0); let lastLock = s0, gA = gray(), smA = smallGray(img || vid), calA = frameCal(s0).map(p => ({ ...p })), base = s0, cal = calA, guess = [0, 0], age = 0, prevG = gA, prevCal = calA;
     for (let f = s0 + dir; f >= A && f <= B && tracking; f += dir) {
       await seek(f); const g = gray(), sm = smallGray(img || vid);
       let mv = similar(smA, sm) > 0.997 ? { H: idH(), tx: 0, ty: 0 } : camMotion(gA, g, guess);
@@ -406,6 +406,7 @@ async function followCam(start, quiet, tasksIn) {
         base = f; cal = calA = frameCal(f).map(p => ({ ...p })); gA = prevG = g; smA = sm; prevCal = cal; guess = [0, 0]; age = 0; continue;
       }
       const fr = S.frames[f] = S.frames[f] || {}; fr.cal = cal.map(p => ({ px: p.px, py: p.py, X: p.X, Y: p.Y, auto: true, fc: true })); fr.age = age; done++;
+      if (Math.abs(f - lastLock) >= 10) { lastLock = f; const lk = lockToLines(fr.cal); if (lk) { fr.cal = lk.map(p => ({ ...p, auto: true, fc: true, lock: true })); fr.age = 0; locks++; cal = calA = fr.cal.map(p => ({ ...p })); gA = prevG = g; smA = sm; prevCal = cal; guess = [0, 0]; age = 0; } }
       if (done % 5 === 0) { $('fno').textContent = `Following the camera… frame ${f}`; draw(); await new Promise(r => setTimeout(r, 0)); }
     }
     if (!tracking) { stopWhy = 'stopped'; break; }
@@ -413,9 +414,10 @@ async function followCam(start, quiet, tasksIn) {
   tracking = false; $('follow').hidden = false; $('stopT').hidden = true; for (const k in camCache) delete camCache[k];
   if (doubt) { S.clash = clash; await seek(doubt.f); setDoubt(doubt); return; }
   await seek(back); render();
-  S.clash = clash; toast(clash.length ? `Calibrations don't match: ${clash[0]}.` : `Camera followed across ${done} frames${stopWhy ? ' — ' + stopWhy : ''}. Step through and check the blue grid stays on the lines.`);
+  S.clash = clash; toast(clash.length ? `Calibrations don't match: ${clash[0]}.` : `Camera followed across ${done} frames${locks ? `, snapped to the painted lines on ${locks}` : ''}${stopWhy ? ' — ' + stopWhy : ''}. Step through and check the blue grid stays on the lines.`);
 }
 $('follow').onclick = () => followCam();
+$('autoBtn').onclick = () => autoCal();
 
 function cutUI() { const g = seg(cur), n = (S.cuts || []).length + 1; $('angInfo').textContent = vw ? `${segName(g)} of ${n}` : ''; $('cutHere').disabled = !vw || cur === 0 || (S.cuts || []).includes(cur); $('joinPrev').disabled = !vw || g === 0; }
 $('cutHere').onclick = () => { if (!vw || cur === 0) return; push(); S.cuts = [...new Set([...(S.cuts || []), cur])].sort((a, b) => a - b); render(); toast('New camera angle starts at frame ' + cur); };
@@ -1004,9 +1006,9 @@ function autoDetect() {
 function autoLabel(det, X0, s, swap) { const pts = [], sc = det.F.sc;
   det.rows.forEach((r, i) => { const Y = det.rows.length === 1 ? (swap ? 33.333 : 20) : (i === 0) !== !!swap ? 20 : 33.333; r.marks.forEach(m => { const X = X0 + s * m.yd; if (X < 0 || X > 110) return; if ((Y === 20 || Y === 33.333) && (m.line ? X > 100 : X < 1 || X > 99)) return; pts.push({ px: m.p[0] / sc, py: m.p[1] / sc, X, Y, line: m.line }); }); });
   const lines = []; det.ylines.forEach((seg, yd) => { const X = X0 + s * yd; if (X >= 0 && X <= 110) lines.push({ X, seg }); }); pts.lines = lines; return pts; }
-function autoBest(det, extra) {
+function autoBest(det, extra, HpIn) {
   // try every labeling; the camera model decides which hash is which; the anchor decides where the numbers start
-  const cam0 = camAt(cur), gh = ghostCal(), Hp = cam0 && cam0.H ? cam0.H : gh.length >= 4 ? hOf(gh) : null; const out = [];
+  const cam0 = HpIn ? null : camAt(cur), gh = HpIn ? [] : ghostCal(), Hp = HpIn || (cam0 && cam0.H ? cam0.H : gh.length >= 4 ? hOf(gh) : null); const out = [];
   const fr = S.frames[cur] || {}, sb = S.marks.snapBall, ref = fr.ball ? [fr.ball.px, fr.ball.py] : sb && seg(sb.f) === seg(cur) ? [sb.px, sb.py] : [vw / 2, vh / 2];
   for (const s of [1, -1]) for (const swap of [false, true]) for (let X0 = -60; X0 <= 170; X0 += 5) {
     const pts = autoLabel(det, X0, s, swap); if (extra) { pts.push({ ...extra, line: true }); } if (pts.length < 4 || new Set(pts.map(p => p.X)).size < 3 || pts.lines.length < 2) continue;
@@ -1023,6 +1025,11 @@ function autoBest(det, extra) {
     out.push({ X0, s, swap, pts, H, err, score }); }
   out.sort((a, b) => b.score - a.score); return { list: out, fromCam: !!Hp };
 }
+// snap a followed frame onto the painted lines: the follow says which line is which, the paint says exactly where
+function lockToLines(cal) { if (!cal || cal.length < 4) return null; const Hp = hOf(cal); if (!Hp) return null; let det; try { det = autoDetect(); } catch { return null; } if (!det || det.why || det.oneRow) return null;
+  const b = autoBest(det, null, Hp), c = b.list[0]; if (!c || !(c.err < 4)) return null; const own = c.pts.filter(p => p.line); if (own.length < 4 || new Set(own.map(p => p.Y)).size < 2) return null;
+  const d = own.map(p => { const q = KM.ap(Hp, p.X, p.Y); return Math.hypot(q[0] - p.px, q[1] - p.py); }).sort((a, b) => a - b); if (d[d.length >> 1] > 30) return null;
+  return own.map(p => ({ px: p.px, py: p.py, X: p.X, Y: p.Y })); }
 function autoCal() {
   if (!vw) return; const det = autoDetect(); if (!det || det.why) { toast('Auto-calibrate: ' + (det ? det.why : 'no frame')); return; }
   if (det.oneRow) { autoP = { f: cur, det, oneRow: true, list: [], i: 0 }; setMode('cal'); render(); toast(`Found ${det.nLines} yard lines but only one row of hash marks. Click one spot you know on the far side — the other hash, a sideline or a painted number — and say what it is; the tool finishes the rest.`); return; }
@@ -1046,11 +1053,19 @@ function drawAuto() { const a = autoP; if (!a || a.f !== cur) return; if (a.oneR
   ctx.setLineDash([]); const seen = new Set(); c.pts.forEach(p => { const [x, y] = toScr(p.px, p.py); ctx.fillStyle = '#ff9f1a'; ctx.beginPath(); ctx.arc(x, y, p.line ? 5 : 2.5, 0, 7); ctx.fill(); if (p.line && !seen.has(p.X)) { seen.add(p.X); tag(fmtYd(p.X), x + 7, y - 9, '#ff9f1a'); } });
   ctx.restore(); }
 
+// every local best match in the search window, not just the single best (so two look-alikes can be told apart)
+function ballPeaks(g, Ts, cx, cy, R) { cx = Math.round(cx); cy = Math.round(cy); const W = [], r = Math.round(R); for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { let sc = -1; for (const T of Ts) { const v = nccAt(g, T, cx + x, cy + y); if (v > sc) sc = v; } W.push(sc); }
+  const n = 2 * r + 1, out = []; for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) { const v = W[y * n + x]; if (v < 0.5) continue; let mx = true; for (let dy = -1; dy <= 1 && mx; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && W[(y + dy) * n + x + dx] > v) { mx = false; break; } if (mx) out.push({ x: cx - r + x, y: cy - r + y, score: v }); }
+  out.sort((a, b) => b.score - a.score); return out.slice(0, 5).map(o => { const m = match(g, Ts, o.x, o.y, 1); return m.score >= o.score ? m : o; }); }
+// where the ball should be next: a smooth curve through its last few spots (it's in flight), else straight on
+function ballPred(hist, f) { const h = hist.filter(q => f - q.f <= 8).slice(-6); if (h.length < 4) return null; const fit = key => { let S0 = 0, S1 = 0, S2 = 0, S3 = 0, S4 = 0, T0 = 0, T1 = 0, T2 = 0; h.forEach(q => { const k = q.f - f, v = q[key]; S0++; S1 += k; S2 += k * k; S3 += k ** 3; S4 += k ** 4; T0 += v; T1 += v * k; T2 += v * k * k; });
+    const M = [[S0, S1, S2, T0], [S1, S2, S3, T1], [S2, S3, S4, T2]]; for (let i = 0; i < 3; i++) { let p = i; for (let k = i + 1; k < 3; k++) if (Math.abs(M[k][i]) > Math.abs(M[p][i])) p = k; [M[i], M[p]] = [M[p], M[i]]; if (Math.abs(M[i][i]) < 1e-9) return null; for (let k = 0; k < 3; k++) if (k !== i) { const fc = M[k][i] / M[i][i]; for (let j = i; j < 4; j++) M[k][j] -= fc * M[i][j]; } } return M[0][3] / M[0][0]; };
+  const x = fit('x'), y = fit('y'); return x == null || y == null ? null : [x, y]; }
 $('track').onclick = async () => {
   const f0 = cur, b0 = S.frames[f0] && S.frames[f0].ball; if (!b0) { toast('Switch to Ball and click the ball on this frame first'); return; }
   push(); tracking = true; $('track').hidden = true; $('stopT').hidden = false;
-  let g = gray(); const pc = patch(g, b0.px, b0.py, 5), dark = pc.p[60] < 0; const g0 = clampG(g, b0.px, b0.py, 40, dark); const b0T = patch(g0, b0.px, b0.py, 5), BLOB = blobT(5, 1.6); if (!dark) BLOB.p.forEach((v, i) => BLOB.p[i] = -v); let bt = patch(g0, b0.px, b0.py, 5), last = [b0.px, b0.py], vel = [0, 0], why = 'stopped';
-  let stuck = [], first = true, miss = 0, camV = [0, 0], lostWarn = false, gPrev = g, age = 0, gA = g, guess = [0, 0]; let cal = (frameCal(f0) || []).map(p => ({ ...p})), calOn = cal.length >= 4, n = 0; let calA = cal, prevCal = cal;
+  let g = gray(); const pc = patch(g, b0.px, b0.py, 5), dark = pc.p[60] < 0; const g0 = clampG(g, b0.px, b0.py, 40, dark); const b0T = patch(g0, b0.px, b0.py, 5), BLOB = blobT(5, 1.6); if (!dark) BLOB.p.forEach((v, i) => BLOB.p[i] = -v); let bt = patch(g0, b0.px, b0.py, 5), last = [b0.px, b0.py], vel = (() => { for (let k = f0 - 1; k >= Math.max(0, f0 - 4); k--) { const q = S.frames[k] && S.frames[k].ball; if (q && seg(k) === seg(f0)) return [(b0.px - q.px) / (f0 - k), (b0.py - q.py) / (f0 - k)]; } return [0, 0]; })(), why = 'stopped';
+  let bhist = (() => { const h = []; for (let k = Math.max(0, f0 - 8); k < f0; k++) { const q = S.frames[k] && S.frames[k].ball; if (q && seg(k) === seg(f0)) h.push({ f: k, x: q.px, y: q.py }); } h.push({ f: f0, x: b0.px, y: b0.py }); return h; })(), stuck = [], first = !(vel[0] || vel[1]), miss = 0, camV = [0, 0], lostWarn = false, gPrev = g, age = 0, gA = g, guess = [0, 0]; let cal = (frameCal(f0) || []).map(p => ({ ...p})), calOn = cal.length >= 4, n = 0; let calA = cal, prevCal = cal;
   if (!calOn && camAt(f0) && frameCal(camAt(f0).src)) { cal = frameCal(camAt(f0).src).map(p => ({ ...p })); calA = cal; calOn = true; }
   while (tracking) {
     if (cur >= total - 1) { why = 'end of the video'; break; }
@@ -1065,15 +1080,20 @@ $('track').onclick = async () => {
       { const fd = fieldDoubt(mv); if (fd) { doubt = { kind: 'field', f, why: fd }; if (fr.cal && fr.cal[0] && fr.cal[0].auto) delete fr.cal; why = 'paused'; break; } }
       if (mv) { const corner = Math.max(...[[0, 0], [vw, 0], [0, vh], [vw, vh]].map(([x, y]) => { const q = KM.ap(mv.H, x, y); return Math.hypot(q[0] - x, q[1] - y); })); if (corner < 0.8) mv = { H: [1, 0, 0, 0, 1, 0, 0, 0, 1], tx: 0, ty: 0 }; else age++;
         cal = calA.map(p => { const q = KM.ap(mv.H, p.px, p.py); return { ...p, px: q[0], py: q[1] }; }); guess = [mv.tx, mv.ty]; fr.cal = cal.map(p => ({ px: p.px, py: p.py, X: p.X, Y: p.Y, auto: true })); fr.age = age; delete fr.noCal;
+        if (age && f % 10 === 0) { const lk = lockToLines(fr.cal); if (lk) { fr.cal = lk.map(p => ({ ...p, auto: true, lock: true })); cal = calA = fr.cal.map(p => ({ ...p })); gA = g; guess = [0, 0]; age = 0; fr.age = 0; mv = { H: idH(), tx: 0, ty: 0 }; } }
         if (Math.hypot(mv.tx, mv.ty) > 18 || corner > 30) { gA = g; calA = cal; guess = [0, 0]; } }
       else { calOn = false; if (fr.cal && fr.cal[0].auto) delete fr.cal; fr.noCal = true; }
     }
     prevCal = cal;
     // ball
-    if (fr.ball && !fr.ball.auto) { vel = [fr.ball.px - last[0], fr.ball.py - last[1]]; last = [fr.ball.px, fr.ball.py]; bt = patch(clampG(g, last[0], last[1], 40, dark), last[0], last[1], 5); }
+    if (fr.ball && !fr.ball.auto) { vel = [fr.ball.px - last[0], fr.ball.py - last[1]]; last = [fr.ball.px, fr.ball.py]; bhist.push({ f, x: last[0], y: last[1] }); bt = patch(clampG(g, last[0], last[1], 40, dark), last[0], last[1], 5); }
     else {
-      const k = miss + 1, pred = [last[0] + vel[0] * k, last[1] + vel[1] * k], R = (first ? 45 : Math.max(14, Math.round(Math.hypot(vel[0], vel[1]) * 0.6) + 12)) * (1 + miss * 0.5);
-      const gc = clampG(g, pred[0], pred[1], R + 6, dark); const m = match(gc, [bt, b0T, BLOB], pred[0], pred[1], Math.round(R));
+      const k = miss + 1, curve = ballPred(bhist, f), pred = curve || [last[0] + vel[0] * k, last[1] + vel[1] * k], R = (first ? 45 : Math.max(curve ? 10 : 14, Math.round(Math.hypot(vel[0], vel[1]) * (curve ? 0.35 : 0.6)) + (curve ? 8 : 12))) * (1 + miss * 0.5);
+      const gc = clampG(g, pred[0], pred[1], R + 6, dark); const pk = ballPeaks(gc, [bt, b0T, BLOB], pred[0], pred[1], R);
+      // best = good match AND on the path; a look-alike off the path loses
+      pk.forEach(o => o.comb = o.score - (first ? 0.002 : 0.006) * Math.hypot(o.x - pred[0], o.y - pred[1])); pk.sort((a, b) => b.comb - a.comb);
+      const m = pk[0] || { x: pred[0], y: pred[1], score: 0 };
+      if (!first && pk[1] && pk[1].score > 0.72 && pk[0].comb - pk[1].comb < 0.04 && Math.hypot(pk[1].x - m.x, pk[1].y - m.y) > 5) { delete fr.ball; doubt = { kind: 'ball', f, cand: [m.x, m.y], why: 'two spots here look like the ball' }; why = 'paused'; break; }
       if (m.score < 0.6) { miss++; delete fr.ball; if (miss > 1) { const lf = f - miss + 1; await seek(lf); const pb = prevBall(lf), c = pb ? findLearned('ball', pb.px, pb.py, Math.max(20, Math.hypot(pb.v[0], pb.v[1]) * 2 + 16), 1)[0] : null; doubt = { kind: 'ball', f: lf, cand: c ? [c.x, c.y] : pb ? [pb.px, pb.py] : null, why: `lost the ball (best match ${m.score.toFixed(2)})` }; why = 'paused'; break; } n++; continue; }
       { const jump = first ? 0 : Math.hypot(m.x - pred[0], m.y - pred[1]), sp = Math.hypot(vel[0], vel[1]);
         if (m.score < 0.72 || jump > Math.max(8, sp * 0.5 + 6)) { delete fr.ball; doubt = { kind: 'ball', f, cand: [m.x, m.y], why: m.score < 0.72 ? `not sure this is the ball (match ${m.score.toFixed(2)})` : 'the ball jumped off its path' }; why = 'paused'; break; } }
@@ -1083,7 +1103,8 @@ $('track').onclick = async () => {
         if (calP && calOn && fr.cal) { const Hm = KM.homog(calP.map(p => [p.px, p.py]), fr.cal.map(p => [p.px, p.py])); if (Hm) still = KM.ap(Hm, last[0], last[1]); }
         if (c != null && f > c && Math.hypot(m.x - still[0], m.y - still[1]) < 1.5) stuck.push(f); else stuck = [];
         if (stuck.length >= 5) { stuck.forEach(k => { const q = S.frames[k]; if (q && q.ball && q.ball.auto) delete q.ball; }); await seek(stuck[0]); doubt = { kind: 'ball', f: stuck[0], cand: null, why: 'the tracker locked onto something that isn\'t moving (a line, logo or player) — those points were removed' }; why = 'paused'; break; } }
-      fr.ball = { px: m.x, py: m.y, auto: true, q: +m.score.toFixed(2) }; vel = [(m.x - last[0]) / k, (m.y - last[1]) / k]; last = [m.x, m.y]; miss = 0;
+      if (S.confirmEach) { delete fr.ball; doubt = { kind: 'ball', f, cand: [m.x, m.y], why: 'check each frame is on' }; why = 'paused'; break; }
+      fr.ball = { px: m.x, py: m.y, auto: true, q: +m.score.toFixed(2) }; vel = [(m.x - last[0]) / k, (m.y - last[1]) / k]; last = [m.x, m.y]; miss = 0; bhist.push({ f, x: m.x, y: m.y });
       const nt = patch(gc, m.x, m.y, 5); for (let j = 0; j < bt.p.length; j++) bt.p[j] = bt.p[j] * 0.6 + nt.p[j] * 0.4; bt.s = Math.sqrt(bt.p.reduce((s, v) => s + v * v, 0)) || 1;
       if (m.x < 6 || m.y < 6 || m.x > vw - 6 || m.y > vh - 6) { why = 'ball left the picture'; break; }
     }
@@ -1299,7 +1320,7 @@ function todo() {
   ballSegs.filter(g => evIn('contact', g) == null && sideSeg(g)).forEach(g => t.push(`Set <b>Foot contact</b> in ${segName(g)} too: you clicked the ball in that angle, and its flight is timed from the contact frame in the same angle. Step to the frame the foot hits the ball and press Set here next to Foot contact.`));
   if (!ballSegs.length && !Object.values(S.evs).some(e => e.contact != null)) t.push('Set <b>Foot contact</b> in Timing.');
   const hasBall = Object.entries(S.frames).some(([f, fr]) => { const c = evIn('contact', seg(+f)); return fr.ball && c != null && +f >= c; });
-  if (!hasBall) t.push('<b>Ball</b> mode: click the ball on the contact frame on the side angle, then <b>Track ball from here</b>. This gives speed, height over the line, apex and the flight chart.');
+  if (!hasBall) t.push('<b>Ball</b> mode: click the ball on the contact frame on the side angle, then <b>Track ball</b>. This gives speed, height over the line, apex and the flight chart.');
   if (K !== 'KO' && (!S.marks.snapBall || !S.marks.snapArr)) t.push('<b>Measure</b> → <i>Ball at the snap</i> (on the snap frame) and <i>Ball reaches the holder’s / punter’s hands</i> (on the catch frame) for snap speed.');
   if (K === 'FG' && (!S.marks.hold || !S.marks.spotMark)) t.push('<b>Measure</b> → <i>The spot, before the snap</i> and <i>Ball put down</i> for spot accuracy (end zone angle is best).');
   if (K !== 'P' && (!S.marks.leanTop || !S.marks.leanBot)) t.push('<b>Measure</b> → <i>Ball lean</i> top and bottom tip, on the same frame.');
@@ -1360,7 +1381,7 @@ function evFromMarks() {
 function render() {
   evFromMarks(); if (typeof autosaveSoon === 'function') autosaveSoon();
   $('fno').textContent = vw ? `${cur} / ${total - 1} · ${tm(cur).toFixed(2)} s` : '—';
-  $('clrAuto').textContent = mode === 'cal' ? 'Clear auto cam ▸' : 'Clear tracking ▸'; $('clrAuto').title = mode === 'cal' ? 'Remove automatic camera follow from this frame to the end of this angle (X)' : 'Remove tracked ball points from this frame to the end of this angle (X)'; $('mCal').className = mode === 'cal' ? 'on' : ''; $('mBall').className = mode === 'ball' ? 'on' : ''; $('mMark').className = mode === 'mark' ? 'on' : '';
+  $('clrAuto').textContent = mode === 'cal' ? 'Clear auto cam ▸' : 'Clear tracking ▸'; $('clrAuto').title = mode === 'cal' ? 'Remove automatic camera follow from this frame to the end of this angle (X)' : 'Remove tracked ball points from this frame to the end of this angle (X)'; $('autoBtn').style.display = $('follow').style.display = mode === 'cal' ? '' : 'none'; $('track').style.display = mode === 'ball' ? '' : 'none'; $('lConfirm').style.display = mode === 'ball' ? 'flex' : 'none'; $('mCal').className = mode === 'cal' ? 'on' : ''; $('mBall').className = mode === 'ball' ? 'on' : ''; $('mMark').className = mode === 'mark' ? 'on' : '';
   $('markSel').hidden = mode !== 'mark'; fillMarks();
   $('lDepth').hidden = S.kType === 'KO'; $('lShield').hidden = S.kType !== 'P'; $('lHolder').hidden = S.kType !== 'FG'; $('lSnapper').hidden = S.kType === 'KO'; $('lKicker').firstChild.textContent = S.kType === 'P' ? 'Punter' : 'Kicker'; $('lDir').hidden = S.kType === 'FG';
   $('lDepth').firstChild.textContent = S.kType === 'P' ? 'Punter depth (yds)' : 'Hold spot depth (yds)';
@@ -1372,7 +1393,7 @@ const PK = 'kftPlayers', players = () => { try { return JSON.parse(localStorage.
 function rememberPlayer(role, name) { name = (name || '').trim(); if (!name) return; const P = players(); P[role] = [name, ...(P[role] || []).filter(n => n !== name)].slice(0, 30); try { localStorage.setItem(PK, JSON.stringify(P)); } catch {} fillPlayers(); }
 function fillPlayers() { const P = players(); ['kicker', 'snapper', 'holder'].forEach(r => { const dl = $('dl_' + r); if (dl) dl.innerHTML = (P[r] || []).map(n => `<option value="${esc(n)}">`).join(''); }); }
 const bindPlayer = role => { const el = $('p_' + role); el.value = S[role] || ''; el.onchange = () => { push(); S[role] = el.value.trim(); rememberPlayer(role, S[role]); render(); }; };
-const bindAll = () => { fillPlayers(); ['kicker', 'snapper', 'holder'].forEach(bindPlayer); bind('kType', 'kType'); bind('los', 'los'); bind('hash', 'hash'); bind('depth', 'depth', true); bind('shield', 'shield', true); bind('dir', 'dir', true); bind('foot', 'foot'); $('fps').value = S.fps; $('timeBy').value = S.timeBy === 'clock' ? 'clock' : 'frames'; $('timeBy').disabled = !(SRC && SRC.kind === 'live'); $('speed').value = String(S.speed || 1); };
+const bindAll = () => { $('confirmEach').checked = !!S.confirmEach; $('confirmEach').onchange = () => { S.confirmEach = $('confirmEach').checked; }; fillPlayers(); ['kicker', 'snapper', 'holder'].forEach(bindPlayer); bind('kType', 'kType'); bind('los', 'los'); bind('hash', 'hash'); bind('depth', 'depth', true); bind('shield', 'shield', true); bind('dir', 'dir', true); bind('foot', 'foot'); $('fps').value = S.fps; $('timeBy').value = S.timeBy === 'clock' ? 'clock' : 'frames'; $('timeBy').disabled = !(SRC && SRC.kind === 'live'); $('speed').value = String(S.speed || 1); };
 bindAll();
 
 // ---------- export / sessions ----------
