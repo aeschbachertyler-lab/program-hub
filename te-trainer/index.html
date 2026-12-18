@@ -354,7 +354,7 @@ const PACKS={i1:{name:'Install 1 + Fall Camp',reps:[
  Q('Pass game','trips','2hi','2-high','Trips Rt 60 <b>Vet</b>','You are the Y in Trips Rt 60 Vet. What route?',
   ['Bender','Seam','Trace','Check sit'],'Trips Rt 60 Vet: Y runs the bender, H the seam, Z the trace, T the check sit.','p. 19'),
  Q('Pass game','trips','2hi','2-high','Trips Rt 60 <b>Vet</b>','Bender. After the stem, what is the rule?',
-  ['Is anything sitting on my landmark, +2 on the hash? If not, take it. If so, run away from it.','Settle at 6 and face the QB','Break flat at 3–5','Always stay on the seam'],'Coach: the bender’s landmark is +2 on the hash. Nothing sitting on it, take it. Something sitting on it, run away from it (take it flatter).','p. 19 · Coach’s rule'),
+  ['Is anything sitting on my landmark, +2 on the hash? If not, take it. If so, run away from it.','Settle at 6 and face the QB','Break flat at 3–5','Always stay on the seam'],'Coach: the bender’s landmark is +2 on the hash. Nothing sitting on it, take it. Something sitting on it, run away from it: flat like a basic vs a Cover 4 safety, a skinny post vs a Cover 2 safety.','p. 19 · Coach’s rule'),
  Q('Pass game','trips','2hi','2-high','Trips Rt 60 <b>Vet</b>','Trips Rt 60 Vet, no thumbs given. You are the Y. What do you do?',
   ['Run the bender, 3x1 Vet has no thumbs','Check for thumbs','Run the seam','Run the trace'],'3x1 Vet has no thumbs call. #3 runs the bender, #2 the seam, #1 the trace.','p. 19 · Coach’s rule'),
  Q('Pass game','dip','2hi','2-high','Dip Lt 60 <b>Vet</b>','The call is Dip Lt 60 Vet, with no thumbs direction. You are the Y. What do you do?',
@@ -364,13 +364,13 @@ const PACKS={i1:{name:'Install 1 + Fall Camp',reps:[
  Q('Pass game','dip','2hi','2-high','Dip Lt 60 <b>Vet</b> · <b>Thumbs Lt</b>','Dip Lt 60 Vet, Thumbs Lt. You are the Y. What route?',
   ['Bender','Seam','Trace','Check sit'],'Vet (Thumbs Lt) 2x2: the #2 on the left runs the bender, the #2 on the right runs the seam.','p. 19'),
  Q('Coverage','trips','1hi','Middle closed','Trips Rt 60 <b>Vet</b> · Y bender','Middle of the field closed. What does the bender do?',
-  ['Take +2 on the hash','Run away from him: take it flatter','Keep it up the seam','Sit it down at 6'],'Coach: nothing is sitting on your landmark (+2 on the hash), so take it.','Coach’s rule'),
+  ['Take +2 on the hash','Snap it flat, like a basic','Keep it skinnier: a skinny post, take the middle of the field','Sit it down'],'Coach: nothing is sitting on your landmark (+2 on the hash), so take it.','Coach’s rule'),
  Q('Coverage','trips','q4','Middle open · quarters','Trips Rt 60 <b>Vet</b> · Y bender','Middle open. The safety is playing quarters, looking to buy you and play you man. What does the bender do?',
-  ['Run away from him: take it flatter','Take +2 on the hash','Keep it up the seam','Sit it down'],'Coach: a safety is sitting on your landmark (+2 on the hash), so run away from him: take it flatter.','Coach’s rule'),
+  ['Snap it flat, like a basic','Keep it skinnier: a skinny post, take the middle of the field','Take +2 on the hash','Sit it down'],'Coach: a quarters safety sitting on your landmark wants to play you man, so run away from him hard: snap it flat, almost like a basic.','Coach’s rule'),
  Q('Coverage','trips','2deep','Middle open · true Cover 2','Trips Rt 60 <b>Vet</b> · Y bender','Middle open. True Cover 2 safety, giving you cushion. What does the bender do?',
-  ['Run away from him: take it flatter','Take +2 on the hash','Stay up the seam','Sit it down'],'Coach: he’s sitting on your landmark, cushion or not, so run away from him: take it flatter.','Coach’s rule'),
- Q('Coverage','trips','q4','Middle open','Trips Rt 60 <b>Vet</b> · Y bender','What decides between taking +2 on the hash and taking it flatter?',
-  ['Whether anything is sitting on my landmark, +2 on the hash','Where the Mike drops','The corner’s leverage','The down and distance'],'Coach: nothing on +2 of the hash, take it. Something on it, run away from it.','Coach’s rule'),
+  ['Keep it skinnier: a skinny post, take the middle of the field','Snap it flat, like a basic','Take +2 on the hash','Sit it down'],'Coach: a Cover 2 safety also has to help on the outside vertical, so he isn’t truly playing you man. Run away from him, but not as drastic: a very skinny post, taking the middle of the field.','Coach’s rule'),
+ Q('Coverage','trips','q4','Middle open','Trips Rt 60 <b>Vet</b> · Y bender','What decides where the bender goes?',
+  ['First, is anything sitting on +2 of the hash? Then, is that safety Cover 2 or Cover 4?','Where the Mike drops','The corner’s leverage','The down and distance'],'Coach: nothing on +2 of the hash, take it. A Cover 4 safety on it, snap it flat like a basic. A Cover 2 safety on it, keep it skinnier, a very skinny post.','Coach’s rule'),
  Q('LB read','dip','lbo','Backer over the Y','Dip Lt 60 <b>Vet</b> · Y seam','The backer is on you at the line. How do you tell if he is playing man?',
   ['His eyes are on you, he wants to take you on, and his leverage','The coverage call from the safety','Where the Mike lines up','The down and distance'],'Read his demeanor: eyes on you and looking to truly take you on. Leverage tells you too.','Coach’s rule'),
  Q('LB read','dip','lbo','Backer outside leverage','Dip Lt 60 <b>Vet</b> · Y seam','The backer sits outside leverage with eyes on you. What is he likely playing?',
@@ -562,22 +562,22 @@ const LIVE=[
  // ---- Pass: Vet bender vs the safeties (Trips Rt, Y is #3)
  {kind:'pass',cat:'Live: the bender',form:'trips',front:'2hi',fn:'2-high pre-snap',call:'Trips Rt 60 <b>Vet</b> · Y bender',
   pre:'You’re the bender. Tap Snap and watch the safeties. The play stops at the top of your stem.',q:'Middle of the field closed after the snap. What does the bender do?',
-  opts:['Take +2 on the hash','Run away from him: take it flatter','Keep it up the seam','Sit it down'],
+  opts:['Take +2 on the hash','Snap it flat, like a basic','Keep it skinnier: a skinny post, take the middle of the field','Sit it down'],
   why:'Coach: nothing is sitting on your landmark (+2 on the hash), so take it.',
   d:{$:[[[.5,-4]]],F:[[[8.6,1.3]]],S:[[[-1.5,2]]],M:[[[-.5,2]]],W:[[[-1,2]]],B:[[[0,1]]],C:[[[0,1]]]},
   o:{Y:[[[.3,7.2]],[[-11.5,13.5]]],H:[[[0,8]],[[.4,13.5]]],Z:[[[0,7]],[[-2,9]]]}},
  {kind:'pass',cat:'Live: the bender',form:'trips',front:'q4',fn:'2-high pre-snap',call:'Trips Rt 60 <b>Vet</b> · Y bender',
   pre:'You’re the bender. Tap Snap and watch the safeties. The play stops at the top of your stem.',q:'Middle open, and the safety is coming downhill to buy you and play you man. What does the bender do?',
-  opts:['Run away from him: take it flatter','Take +2 on the hash','Keep it up the seam','Sit it down'],
-  why:'Coach: the safety is sitting on your landmark, so run away from him: take it flatter.',
+  opts:['Snap it flat, like a basic','Keep it skinnier: a skinny post, take the middle of the field','Take +2 on the hash','Sit it down'],
+  why:'Coach: a quarters safety sitting on your landmark wants to play you man, so run away from him hard: snap it flat, almost like a basic.',
   d:{$:[[[-.8,-1.1]],[[-4,-1]]],F:[[[.5,.5]]],S:[[[-1.5,2]]],M:[[[-.2,2.5]]],W:[[[-1,2]]]},
   o:{Y:[[[.4,6.4]],[[-5.5,7.4]]],H:[[[0,8]],[[.4,13.5]]],Z:[[[0,7]],[[-2,9]]]}},
  {kind:'pass',cat:'Live: the bender',form:'trips',front:'2deep',fn:'2-high pre-snap',call:'Trips Rt 60 <b>Vet</b> · Y bender',
   pre:'You’re the bender. Tap Snap and watch the safeties. The play stops at the top of your stem.',q:'Middle open. True Cover 2 safety giving you cushion. What does the bender do?',
-  opts:['Run away from him: take it flatter','Take +2 on the hash','Keep it up the seam','Sit it down'],
-  why:'Coach: he’s sitting on your landmark, even with cushion, so run away from him: take it flatter.',
+  opts:['Keep it skinnier: a skinny post, take the middle of the field','Snap it flat, like a basic','Take +2 on the hash','Sit it down'],
+  why:'Coach: a Cover 2 safety also has the outside vertical, so he isn’t truly playing you man. Run away from him, but not as drastic: a very skinny post, taking the middle of the field.',
   d:{$:[[[.3,1.2]]],F:[[[-.3,1.2]]],B:[[[1,-1]]],C:[[[-1,-1]]],M:[[[-.3,2.5]]],S:[[[-1.5,2]]],W:[[[-1.5,1.5]]]},
-  o:{Y:[[[.4,6.4]],[[-6,9]]],H:[[[0,8]],[[.4,13.5]]],Z:[[[0,7]],[[-2,9]]]}},
+  o:{Y:[[[.4,6.4]],[[-2.6,14.2]]],H:[[[0,8]],[[.4,13.5]]],Z:[[[0,7]],[[-2,9]]]}},
  // ---- Pass: attacking the backer on the Vet seam (Dip Lt, Thumbs Rt, Y on the seam)
  {kind:'pass',cat:'Live: beat the backer',form:'dip',front:'lbi',fn:'Backer inside',call:'Dip Lt 60 <b>Vet</b> · Thumbs Rt · Y seam',
   pre:'You’re on the seam. The backer is inside of you. Tap Snap.',q:'He’s working in to get hands on you. Which way do you win?',
@@ -911,9 +911,9 @@ FR.o30n=FR.o30.map(d=>d[3]==='p'?[d[0],d[1],d[2],'',...d.slice(4)]:d);
  A('<b>RINGO / LUCKY</b>','RINGO/LUCKY. Your C gap player makes a hard move and crosses the tackle’s face. What do you do?',['Let him go and fall back to whatever comes next','Chase him inside','Call FIRE','Tap your hip and go out'],'A C gap player who crosses the tackle’s face: let him go and fall back to whatever comes next.','Coach’s rule');
  A('<b>RINGO / LUCKY</b>','On RINGO/LUCKY, what does tapping your inside hip tell the running back?',['You’re going out to the 9, so he has to cover the C gap','Check release to the flat','You’ve got the blitzer, he can release','Switch protection to the other side'],'The hip tap tells the back you’re going out (the big man is a 9, in the D gap) and that he has to fill the C gap.','Coach’s rule');
  A('Trio Rt Otto 356 <b>Bluejay Quazy</b>','Trio Rt Otto 356 Bluejay Quazy. What do you run?',['Bender: you’re part of Bluejay','Quote return','Seam','Pass protect'],'In Trio Rt Otto 356 Bluejay Quazy the TE is part of Bluejay, so he has a bender. Quazy (the quote return) is the other side.','Coach’s rule');
- A('Trio Rt Otto 356 <b>Bluejay</b>','Bluejay bender. Middle of the field is CLOSED. Where do you take it?',['Take +2 on the hash','Run away from him: take it flatter','Keep it skinnier','Sit it down'],'Same read as the Vet bender: nothing sitting on +2 of the hash, take it.','Coach’s rule');
- A('Trio Rt Otto 356 <b>Bluejay</b>','Bluejay bender. Middle of the field is OPEN, quarters safety buying or man. Where do you take it?',['Run away from him: take it flatter','Take +2 on the hash','Sit it down','Keep it skinnier'],'Same read as the Vet bender: a safety sitting on your landmark, run away from him.','Coach’s rule');
- A('Trio Rt Otto 356 <b>Bluejay</b>','Bluejay bender. True cover 2, or a safety with cushion. Where do you take it?',['Run away from him: take it flatter','Take +2 on the hash','Keep it skinnier','Sit it down'],'Same read as the Vet bender: he’s sitting on your landmark, so run away from him.','Coach’s rule');
+ A('Trio Rt Otto 356 <b>Bluejay</b>','Bluejay bender. Middle of the field is CLOSED. Where do you take it?',['Take +2 on the hash','Snap it flat, like a basic','Keep it skinnier: a skinny post, take the middle of the field','Sit it down'],'Same read as the Vet bender: nothing sitting on +2 of the hash, take it.','Coach’s rule');
+ A('Trio Rt Otto 356 <b>Bluejay</b>','Bluejay bender. Middle of the field is OPEN, quarters safety buying or man. Where do you take it?',['Snap it flat, like a basic','Keep it skinnier: a skinny post, take the middle of the field','Take +2 on the hash','Sit it down'],'Same read as the Vet bender: a quarters safety wants you man, so snap it flat, almost like a basic.','Coach’s rule');
+ A('Trio Rt Otto 356 <b>Bluejay</b>','Bluejay bender. True cover 2, or a safety with cushion. Where do you take it?',['Keep it skinnier: a skinny post, take the middle of the field','Snap it flat, like a basic','Take +2 on the hash','Sit it down'],'Same read as the Vet bender: a Cover 2 safety has the outside vertical too, so keep it skinnier, a very skinny post.','Coach’s rule');
  A('Under Dare Lt <b>13</b> · Heat','HEAT with two TEs. You’re the second backside TE. What is your job?',['2nd puller, up to the +1','1st puller, kick out','Seal hinge','BS C gap'],'HEAT: the first backside TE is the 1st puller and kicks out the first man outside the PS tackle. The second TE is the 2nd puller, up to the +1.','Coach’s rule · Fall Camp Practice 5 · p. 11');
  A('<b>COD</b> (#3 tagged)','COD with #3 tagged, and you’re #3. What do you run?',['A 2-step diagonal: two steps, then to the sideline','A 5-step out','A bender','A seam'],'COD, #3 tagged: a 2-step D (diagonal). Two steps, then to the sideline.','Coach’s rule · Fall Camp Practice 15 · p. 3');
  A('Pass game','In the pass game, what decides your route?',['Where you line up in the formation (#1, #2 or #3). Tags change how you get there','You always run the TE route on the card','The coverage','The protection call'],'Coach: with all pass plays, it’s not what the TE runs, it’s where he’s lined up. The concept gives #1, #2 and #3 their routes; tags like SWAP change who gets which.','Coach’s rule');
