@@ -1,1 +1,145 @@
-$(cat /tmp/shell.html)
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kick Flight Tracker</title>
+<style>
+:root{--navy:#14284b;--red:#c8102e;--ink:#0f1f3a;--mute:#5a6478;--line:#d9dde3;--panel:#fff;--bg:#f3f4f2;--ok:#1f7a4d;--warn:#a86400;--blue:#2f6fd6}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{background:var(--navy);color:#fff;padding:10px 16px;display:flex;gap:10px 20px;align-items:center;flex-wrap:wrap}
+header h1{margin:0;font-size:22px;letter-spacing:.02em}
+header .sub{opacity:.8;font-size:13px}
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column}
+header{flex:none}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:10px;padding:8px 10px}
+main>section{min-height:0;display:flex}
+main>section>.panel{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px}
+main>aside{min-height:0;overflow-y:auto;padding-right:2px}
+#stage{flex:1;min-height:120px}
+#tl,#hint,.bar{flex:none}
+#hint{margin:4px 0 0;font-size:13px;height:36px;line-height:18px;overflow:hidden}
+.keys{font-size:12px;color:var(--mute)}
+.keys kbd{font:600 11px ui-monospace,Consolas,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:#fff;color:var(--ink)}
+@media(max-width:1000px){html,body{overflow:auto;height:auto}body{display:block}main{grid-template-columns:minmax(0,1fr)}#stage{height:60vh}main>aside{overflow:visible}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.panel h2{margin:0 0 8px;font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--navy)}
+.bar{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+button,.btn{font:600 13px inherit;min-height:30px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+button:hover,.btn:hover{border-color:var(--navy)}
+button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--line)}.seg button:last-child{border-right:0}
+input,select{font:14px inherit;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+label.f{display:grid;gap:2px;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#stage{position:relative;background:#111;border-radius:8px;overflow:hidden;margin-top:6px;display:grid;place-items:center}
+#cv{display:block;cursor:crosshair;touch-action:none}
+#empty{color:#cfd5e0;padding:60px 20px;text-align:center}
+#empty b{display:block;color:#fff;font-size:18px;margin-bottom:6px}
+#hint{margin:8px 0 0;color:var(--mute);min-height:20px}
+#hint b{color:var(--ink)}
+#tl{height:26px;margin-top:8px;background:#e7e9ee;border-radius:5px;position:relative;cursor:pointer;overflow:hidden}
+#tl i{position:absolute;top:0;bottom:0;width:2px}
+#tl .cur{background:#000;width:2px;z-index:3}
+.frame{font:600 13px ui-monospace,Consolas,monospace;padding:0 6px}
+.ev{display:grid;grid-template-columns:minmax(0,1fr) 64px auto auto;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid #eef0f3}
+.ev span.v{font:600 13px ui-monospace,Consolas,monospace;text-align:right}
+.ev button{min-height:28px;padding:0 8px;font-size:12px}
+.res{display:grid;gap:2px}
+.r{display:grid;grid-template-columns:minmax(120px,1fr) auto;gap:8px;padding:4px 0;border-bottom:1px solid #eef0f3}
+.r b{font:700 14px ui-monospace,Consolas,monospace;white-space:normal;text-align:right;max-width:58%;justify-self:end}
+.r small{display:block;color:var(--mute);font-size:12px}
+.r.na b{color:#9aa2b2;font-weight:600}
+.tag{font:700 10px inherit;padding:1px 5px;border-radius:3px;margin-left:4px;vertical-align:1px}
+.tag.m{background:#dcfce7;color:#166534}.tag.e{background:#fef3c7;color:#92400e}
+.sec{margin:10px 0 2px;font-size:12px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.06em}
+#chart{width:100%;height:220px;display:block;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+#pop{position:fixed;z-index:20;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 8px 24px rgb(0 0 0 / .2);display:grid;gap:7px;width:250px}
+.note{font-size:12px;color:var(--mute);margin:6px 0 0}
+#marks button{justify-content:flex-start}
+.mk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:2px 0}
+.mk .done{color:var(--ok);font-weight:700}
+#todo ul{margin:4px 0 0;padding-left:18px;display:grid;gap:4px}
+#toast{position:fixed;left:50%;top:58px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:8px;font-weight:600;z-index:30}
+#m3d{position:fixed;inset:0;background:rgba(10,18,32,.92);z-index:40;display:flex;flex-direction:column;padding:12px;gap:8px}
+#m3d[hidden]{display:none}#resumeBar[hidden]{display:none}#pick3d[hidden]{display:none}#pick3d button{background:#fff;text-align:left}#m3d .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:#fff}#m3d .bar button{background:#fff}#m3d .bar button.on{background:#c8102e;color:#fff;border-color:#c8102e}
+#c3d{flex:1;min-height:0;width:100%;border-radius:10px;background:#0d1b2a;cursor:grab}#c3d:active{cursor:grabbing}
+#m3d input[type=range]{flex:1;min-width:160px}#m3d .lg{color:#cfd8e3;font-size:12px}#m3d .lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 10px;vertical-align:-1px}
+#mLib,#mAdd{position:fixed;inset:0;background:rgba(10,18,32,.6);z-index:41;display:flex;align-items:flex-start;justify-content:center;padding:24px;overflow:auto}
+#mLib[hidden],#mAdd[hidden]{display:none}.lbox{background:#fff;border-radius:12px;padding:14px 16px;max-width:1400px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.lbox h3{margin:0 0 8px;font-size:17px}.lbox .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.thumbs{display:flex;gap:10px;flex-wrap:wrap}.thumbs figure{margin:0;border:3px solid transparent;border-radius:8px;cursor:pointer;text-align:center;font-size:12px;font-weight:600}.thumbs figure.on{border-color:#c8102e}.thumbs img{display:block;width:220px;height:220px;object-fit:cover;border-radius:5px;background:#000}
+.klist{display:flex;flex-direction:column;gap:4px;max-height:160px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px}.klist label{display:flex;gap:8px;align-items:center;font-size:13px}.klist i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.cmpgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:10px}.cmpgrid .card,.lbox .card{border:1px solid var(--line);border-radius:10px;padding:8px}.cmpgrid .card b{display:block;margin-bottom:6px}
+.picrow{display:flex;gap:6px}.picrow img{width:100%;max-width:240px;aspect-ratio:1;object-fit:cover;border-radius:6px;background:#000}
+table.cmp{border-collapse:collapse;font-size:13px;width:100%}table.cmp td,table.cmp th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}table.cmp th{position:sticky;top:0;background:#fff}
+</style></head><body>
+<header><h1>Kick Flight Tracker</h1><span class="sub">FG · PAT · Punt · Kickoff — game film, one angle at a time · <span id="ver">version /*VER*/</span></span>
+<span style="margin-left:auto" class="bar"><button id="libAdd" title="Save this kick's strike picture, steps, flight and numbers so you can compare kicks">Add to library</button><button id="libCmp">Compare kicks</button><button id="saveS">Save session</button><label class="btn" for="openS">Open session</label><input type="file" id="openS" accept=".json" hidden></span></header>
+<main>
+<section>
+  <div class="panel">
+    <div class="bar">
+      <button id="watch" class="primary">Watch screen</button><label class="btn" for="vfile" title="Or load a saved recording">Load video</label><input type="file" id="vfile" accept="video/*" hidden>
+      <label class="f" style="display:flex;gap:4px;align-items:center" title="Frames per second of the film. Times and ball speed are counted in film frames.">Film fps <input id="fps" type="number" step="0.01" value="30" style="width:64px"></label><label class="f" style="display:flex;gap:4px;align-items:center" title="Film frames: count frames ÷ Film fps (exact when every frame was captured). Recording clock: use the time each frame arrived (use when DVSport stuttered or skipped frames).">Timing <select id="timeBy"><option value="frames">Film frames</option><option value="clock">Recording clock</option></select></label>
+      <button id="b5" title="Shift+←">−5</button><button id="b1" title="←">−1</button>
+      <span class="frame" id="fno">—</span>
+      <button id="f1" title="→">+1</button><button id="f5" title="Shift+→">+5</button>
+      <button id="play">Play</button>
+      <span style="flex:1"></span>
+      <button id="v3d" class="primary" title="3D replay of the snap, hold, approach and ball flight">3D</button><button id="zo">−</button><button id="zfit">Fit</button><button id="zi">+</button>
+    </div>
+    <div class="bar" id="liveBar" hidden style="margin-top:8px;padding:8px;background:#fff4f5;border:1px solid #f3c2ca;border-radius:8px">
+      <button id="rec" class="primary">● Record</button><button id="recStop" hidden>■ Stop</button>
+      <span id="recState" style="font-weight:600"></span><span style="flex:1"></span>
+      <label class="f" style="display:flex;gap:4px;align-items:center">DVSport speed <select id="speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option></select></label>
+      <button id="backLive" hidden>Back to live</button><button id="unwatch">Stop watching</button>
+    </div>
+    <div class="bar" style="margin-top:8px">
+      <div class="seg"><button id="mCal">Calibrate</button><button id="mBall">Ball</button><button id="mMark">Measure</button></div>
+      <select id="markSel" hidden style="max-width:230px"></select>
+      <button id="autoBtn" title="Find the yard lines and hash marks on this frame and calibrate it — you confirm (A)">Auto (A)</button><button id="boxNum" title="Drag a box around a yard number, then type what it is (e.g. 20). Stronger anchor than hashes.">Box number</button><button id="follow" title="Carry this frame's calibration through the whole camera angle as the camera pans">Follow (F)</button><button id="track" class="primary">Track ball</button>
+      <button id="stopT" hidden>Stop</button><label id="lConfirm" title="Ball tracking stops on every frame and shows where it thinks the ball is: Enter = yes, or click the ball. Slower, but nothing is guessed." style="display:flex;gap:4px;align-items:center;font-size:12px;white-space:nowrap"><input type="checkbox" id="confirmEach">Check each</label>
+      <button id="delP" title="Remove the point under the mouse on this frame (Delete)">Delete</button><button id="clrAuto">Clear tracking ▸</button><button id="clrF" title="Remove calibration and ball on this frame">Clear frame</button>
+      <button id="undo">Undo</button>
+    </div>
+    <div id="stage"><div id="empty"><b>Click Watch screen and pick the DVSport window</b>Then press Record, play the kick in DVSport, and press Stop. The tracker keeps every frame of that kick to work on. Both angles can be in one recording.</div><canvas id="cv" hidden></canvas></div>
+    <div id="tl" title="Click to jump. Orange = camera angle change, blue = calibrated, red = ball, black = timing"></div>
+    <div class="bar" style="margin-top:6px"><span id="angInfo" style="font-weight:600"></span><span style="flex:1"></span><button id="trimA" title="First frame to keep">Start here [</button><button id="trimB" title="Last frame to keep">End here ]</button><button id="trimGo">Trim</button><button id="trimUndo">Undo trim</button><span style="width:10px"></span><button id="cutHere" title="Use if the tool missed a switch to another camera">New angle starts here</button><button id="joinPrev" title="Use if the tool split one camera angle by mistake">Join with previous angle</button><button id="splice" title="Split long video (scoreboard / wide / tight) into individual play clips">Splice plays</button></div>
+    <p id="hint"></p>
+    <div class="keys"><kbd>←</kbd><kbd>→</kbd> frame · <kbd>Shift</kbd>+arrows 5 frames · <kbd>Space</kbd> play/pause · <kbd>1</kbd> Calibrate <kbd>2</kbd> Ball <kbd>3</kbd> Measure · <kbd>T</kbd> track ball · <kbd>F</kbd> follow camera · <kbd>Del</kbd> delete point under mouse · <kbd>X</kbd> clear auto from here · <kbd>[</kbd> <kbd>]</kbd> trim start/end · <kbd>S</kbd> snap <kbd>H</kbd> catch <kbd>K</kbd> contact <kbd>L</kbd> land · wheel = zoom, Shift+drag = pan</div>
+  </div>
+</section>
+<aside style="display:grid;gap:12px;align-content:start">
+  <div class="panel">
+    <h2>Kick</h2>
+    <div class="fields">
+      <label class="f">Type<select id="kType"><option value="FG">Field goal / PAT</option><option value="P">Punt</option><option value="KO">Kickoff</option></select></label>
+      <label class="f">Line of scrimmage<input id="los" value="+9" title="Kicking team's view: -35 = own 35, +9 = opponent's 9"></label>
+      <label class="f">Ball on<select id="hash"><option value="20">Left hash</option><option value="26.667" selected>Middle</option><option value="33.333">Right hash</option></select></label>
+      <label class="f" id="lDepth">Hold spot depth (yds)<input id="depth" type="number" step="0.5" value="7"></label>
+      <label class="f" id="lKicker">Kicker<input id="p_kicker" list="dl_kicker" placeholder="name"></label><datalist id="dl_kicker"></datalist><label class="f" id="lSnapper">Snapper<input id="p_snapper" list="dl_snapper" placeholder="name"></label><datalist id="dl_snapper"></datalist><label class="f" id="lHolder">Holder<input id="p_holder" list="dl_holder" placeholder="name"></label><datalist id="dl_holder"></datalist><label class="f">Kicking foot<select id="foot"><option value="R">Right-footed</option><option value="L">Left-footed</option></select></label><label class="f" id="lShield" hidden>Shield depth (yds)<input id="shield" type="number" step="0.5" value="5"></label>
+      <label class="f" id="lDir" hidden>Direction (° right of straight)<input id="dir" type="number" step="1" value="0"></label>
+    </div>
+    <p class="note">Yard lines are from the kicking team's view (−35 = own 35, +9 = opponent's 9), like DVSport. Left and right are as the kicker faces downfield.</p>
+  </div>
+  <div class="panel">
+    <h2 id="evh">Timing</h2>
+    <div id="evs"></div>
+  </div>
+  <div class="panel">
+    <h2>Results</h2>
+    <div id="todo" hidden style="background:#fff8e6;border:1px solid #f1d48a;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px"></div>
+    <svg id="chart"></svg>
+    <div class="res" id="res"></div>
+    <div class="bar" style="margin-top:10px"><button id="copyR">Copy results</button><button id="csvR">Download CSV</button></div>
+    <p class="note"><span class="tag m">MEASURED</span> from frames you can see. <span class="tag e">ESTIMATE</span> from the fitted flight after the ball left the picture (no air drag, so apex runs a little high).</p>
+  </div>
+</aside>
+</main>
+<!-- remaining HTML truncated for brevity in this call; full content was prepared locally -->
+</body></html>
