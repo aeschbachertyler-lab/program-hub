@@ -69,6 +69,7 @@ label.f{display:grid;gap:2px;font-size:12px;font-weight:600;color:var(--mute);te
 #m3d[hidden]{display:none}#resumeBar[hidden]{display:none}#pick3d[hidden]{display:none}#pick3d button{background:#fff;text-align:left}#m3d .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:#fff}#m3d .bar button{background:#fff}#m3d .bar button.on{background:#c8102e;color:#fff;border-color:#c8102e}
 #c3d{flex:1;min-height:0;width:100%;border-radius:10px;background:#0d1b2a;cursor:grab}#c3d:active{cursor:grabbing}
 #m3d input[type=range]{flex:1;min-width:160px}#m3d .lg{color:#cfd8e3;font-size:12px}#m3d .lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 10px;vertical-align:-1px}
+#mGF{position:fixed;inset:0;background:rgba(10,18,32,.6);z-index:41;display:flex;align-items:flex-start;justify-content:center;padding:24px;overflow:auto}#mGF[hidden]{display:none}.gflist{display:flex;flex-direction:column;gap:6px;max-height:62vh;overflow:auto}.gfrow{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px}.gfrow.on{border-color:#c8102e}.gfrow b{width:28px;text-align:center}.gfrow figure{margin:0;font-size:11px;text-align:center}.gfrow figure img{width:160px;border-radius:4px;display:block}.gfrow figure.none{width:160px;color:#999}
 #mLib,#mAdd{position:fixed;inset:0;background:rgba(10,18,32,.6);z-index:41;display:flex;align-items:flex-start;justify-content:center;padding:24px;overflow:auto}
 #mLib[hidden],#mAdd[hidden]{display:none}.lbox{background:#fff;border-radius:12px;padding:14px 16px;max-width:1400px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.4)}
 .lbox h3{margin:0 0 8px;font-size:17px}.lbox .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
@@ -78,13 +79,13 @@ label.f{display:grid;gap:2px;font-size:12px;font-weight:600;color:var(--mute);te
 .picrow{display:flex;gap:6px}.picrow img{width:100%;max-width:240px;aspect-ratio:1;object-fit:cover;border-radius:6px;background:#000}
 table.cmp{border-collapse:collapse;font-size:13px;width:100%}table.cmp td,table.cmp th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}table.cmp th{position:sticky;top:0;background:#fff}
 </style></head><body>
-<header><h1>Kick Flight Tracker</h1><span class="sub">FG · PAT · Punt · Kickoff — game film, one angle at a time · <span id="ver">version Dec 17 17:13</span></span>
+<header><h1>Kick Flight Tracker</h1><span class="sub">FG · PAT · Punt · Kickoff — game film, one angle at a time · <span id="ver">version Dec 19 19:44</span></span>
 <span style="margin-left:auto" class="bar"><button id="libAdd" title="Save this kick's strike picture, steps, flight and numbers so you can compare kicks">Add to library</button><button id="libCmp">Compare kicks</button><button id="saveS">Save session</button><label class="btn" for="openS">Open session</label><input type="file" id="openS" accept=".json" hidden></span></header>
 <main>
 <section>
   <div class="panel">
     <div class="bar">
-      <button id="watch" class="primary">Watch screen</button><label class="btn" for="vfile" title="Or load a saved recording">Load video</label><input type="file" id="vfile" accept="video/*" hidden>
+      <button id="watch" class="primary">Watch screen</button><label class="btn" for="vfile" title="Or load a saved recording">Load video</label><button id="gfBtn" title="Split a whole-game export into plays and pair the wide and tight angles">Game film</button><input type="file" id="vfile" accept="video/*" hidden>
       <label class="f" style="display:flex;gap:4px;align-items:center" title="Frames per second of the film. Times and ball speed are counted in film frames.">Film fps <input id="fps" type="number" step="0.01" value="30" style="width:64px"></label><label class="f" style="display:flex;gap:4px;align-items:center" title="Film frames: count frames ÷ Film fps (exact when every frame was captured). Recording clock: use the time each frame arrived (use when DVSport stuttered or skipped frames).">Timing <select id="timeBy"><option value="frames">Film frames</option><option value="clock">Recording clock</option></select></label>
       <button id="b5" title="Shift+←">−5</button><button id="b1" title="←">−1</button>
       <span class="frame" id="fno">—</span>
@@ -109,7 +110,7 @@ table.cmp{border-collapse:collapse;font-size:13px;width:100%}table.cmp td,table.
     </div>
     <div id="stage"><div id="empty"><b>Click Watch screen and pick the DVSport window</b>Then press Record, play the kick in DVSport, and press Stop. The tracker keeps every frame of that kick to work on. Both angles can be in one recording.</div><canvas id="cv" hidden></canvas></div>
     <div id="tl" title="Click to jump. Orange = camera angle change, blue = calibrated, red = ball, black = timing"></div>
-    <div class="bar" style="margin-top:6px"><span id="angInfo" style="font-weight:600"></span><span style="flex:1"></span><button id="trimA" title="First frame to keep">Start here [</button><button id="trimB" title="Last frame to keep">End here ]</button><button id="trimGo">Trim</button><button id="trimUndo">Undo trim</button><span style="width:10px"></span><button id="cutHere" title="Use if the tool missed a switch to another camera">New angle starts here</button><button id="joinPrev" title="Use if the tool split one camera angle by mistake">Join with previous angle</button></div>
+    <div class="bar" style="margin-top:6px"><span id="angInfo" style="font-weight:600"></span><span id="gfNav" style="display:none;gap:4px;margin-left:8px"><button id="gfPrev" title="Previous play">◀ Play</button><button id="gfNext" title="Next play">Play ▶</button></span><span style="flex:1"></span><button id="trimA" title="First frame to keep">Start here [</button><button id="trimB" title="Last frame to keep">End here ]</button><button id="trimGo">Trim</button><button id="trimUndo">Undo trim</button><span style="width:10px"></span><button id="cutHere" title="Use if the tool missed a switch to another camera">New angle starts here</button><button id="joinPrev" title="Use if the tool split one camera angle by mistake">Join with previous angle</button></div>
     <p id="hint"></p>
     <div class="keys"><kbd>←</kbd><kbd>→</kbd> frame · <kbd>Shift</kbd>+arrows 5 frames · <kbd>Space</kbd> play/pause · <kbd>1</kbd> Calibrate <kbd>2</kbd> Ball <kbd>3</kbd> Measure · <kbd>T</kbd> track ball · <kbd>F</kbd> follow camera · <kbd>Del</kbd> delete point under mouse · <kbd>X</kbd> clear auto from here · <kbd>[</kbd> <kbd>]</kbd> trim start/end · <kbd>S</kbd> snap <kbd>H</kbd> catch <kbd>K</kbd> contact <kbd>L</kbd> land · wheel = zoom, Shift+drag = pan</div>
   </div>
@@ -156,6 +157,11 @@ table.cmp{border-collapse:collapse;font-size:13px;width:100%}table.cmp td,table.
 <div class="row"><select id="cfKicker"></select><select id="cfSnapper"></select><select id="cfHolder"></select><select id="cfType"><option value="">All kick types</option><option value="FG">FG / PAT</option><option value="P">Punts</option><option value="KO">Kickoffs</option></select><input id="cfText" placeholder="Search name, game, result" style="width:220px"><button id="cfAll">Select all shown</button><button id="cfNone">Select none</button><span id="cfCount" style="font-size:12px;color:#555"></span></div>
 <div class="klist" id="libList"></div><div id="libView"></div></div></div>
 <div id="resumeBar" hidden style="position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:50;background:#13243a;color:#fff;border-radius:10px;padding:8px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:14px"><span id="resumeTxt"></span><button id="resumeGo" class="primary">Resume</button><button id="resumeNo">Start fresh</button></div>
+<div id="mGF" hidden><div class="lbox" style="max-width:980px"><div class="row"><h3 style="margin:0">Game film</h3><span style="flex:1"></span><button id="gfClose">Close</button></div>
+<div class="row" style="font-size:13px;color:#555">Load the whole-game export from DVSport for each angle. The tool splits it at every clip change, pairs play 1 wide with play 1 tight, and opens one play at a time with every frame — exact timing, no screen recording.</div>
+<div class="row"><label class="btn" for="gfWide">Wide film…</label><input type="file" id="gfWide" accept="video/*" hidden><label class="btn" for="gfTight">Tight film…</label><input type="file" id="gfTight" accept="video/*" hidden><label style="font-size:13px;display:flex;gap:4px;align-items:center"><input type="checkbox" id="gfBoth">One file has both angles back to back (wide, tight, wide, tight…)</label></div>
+<div class="row" id="gfOffRow" style="display:none;font-size:13px">Tight clips are lined up <button id="gfMinus">−</button><b id="gfOff">+0</b><button id="gfPlus">+</button> from the wide ones — shift if a play is missing in one angle.</div>
+<div id="gfStatus" style="font-size:13px;color:#11865b;min-height:18px"></div><div id="gfList" class="gflist"></div></div></div>
 <div id="toast" hidden></div>
 <video id="vid" muted playsinline preload="auto" style="display:none"></video>
 <video id="lvid" muted playsinline autoplay style="position:fixed;left:-9999px;width:2px;height:2px"></video>
@@ -362,15 +368,30 @@ function applyTrim(a, b) {
   SRC.off = OFF() + a; total = b - a + 1; S.trimA = S.trimB = null;
   bmpCache.forEach(x => x.close()); bmpCache.clear(); for (const k in camCache) delete camCache[k];
 }
+// trim one camera angle without touching the others: drop frames, then renumber everything after them
+function removeFrames(ranges) { if (!SRC || SRC.kind !== 'live') return false; const n0 = total, del = new Uint8Array(n0); ranges.forEach(([a, b]) => { for (let f = Math.max(0, a); f <= Math.min(n0 - 1, b); f++) del[f] = 1; });
+  const map = new Int32Array(n0); let k = 0; for (let f = 0; f < n0; f++) map[f] = del[f] ? -1 : k++; if (k === n0) return false;
+  const mapF = f => (f == null || f < 0 || f >= n0 || map[f] < 0) ? null : map[f], nextKept = f => { for (let g = f; g < n0; g++) if (map[g] >= 0) return map[g]; return k; };
+  trimHist.push({ off: OFF(), total, S: JSON.stringify(S), frames: SRC.frames.slice() });
+  const o = OFF(); SRC.frames = SRC.frames.slice(0, o).concat(SRC.frames.slice(o, o + n0).filter((_, i) => !del[i]), SRC.frames.slice(o + n0));
+  const nf = {}; for (const [f, v] of Object.entries(S.frames)) { const g = mapF(+f); if (g != null) nf[g] = v; } S.frames = nf;
+  for (const g of Object.keys(S.evs)) { const e = S.evs[g]; for (const key of Object.keys(e)) { const v = mapF(e[key]); if (v == null) delete e[key]; else e[key] = v; } }
+  S.cuts = [...new Set((S.cuts || []).map(nextKept))].filter(c => c > 0 && c < k);
+  for (const key of Object.keys(S.marks)) { const v = mapF(S.marks[key].f); if (v == null) delete S.marks[key]; else S.marks[key].f = v; }
+  S.steps = S.steps.filter(m => mapF(m.f) != null).map(m => ({ ...m, f: mapF(m.f) }));
+  if (S.skel) { const ns = {}; for (const [f, v] of Object.entries(S.skel)) { const g = mapF(+f); if (g != null) ns[g] = v; } S.skel = ns; }
+  total = k; S.trimA = S.trimB = null; bmpCache.forEach(x => x.close()); bmpCache.clear(); for (const kk in camCache) delete camCache[kk]; doubt = null; sugg = null; autoP = null; return true; }
 $('trimA').onclick = () => { if (!SRC) return; S.trimA = cur; if (S.trimB != null && S.trimB < cur) S.trimB = null; render(); toast('Start set at frame ' + cur + ' — now go to the last frame you want and press End here'); };
 $('trimB').onclick = () => { if (!SRC) return; S.trimB = cur; if (S.trimA != null && S.trimA > cur) S.trimA = null; render(); toast('End set at frame ' + cur); };
 $('trimGo').onclick = async () => {
-  if (!SRC) return; const a = S.trimA ?? 0, b = S.trimB ?? total - 1; if (b - a < 2) { toast('Set a start and an end first'); return; }
+  if (!SRC) return; const a = S.trimA ?? (S.trimB != null ? segRange(seg(S.trimB))[0] : 0), b = S.trimB ?? (S.trimA != null ? segRange(seg(S.trimA))[1] : total - 1); if (b - a < 2) { toast('Set a start and an end first'); return; }
+  if ((S.cuts || []).length && seg(a) === seg(b) && SRC.kind === 'live') { const g = seg(a), [sa, sb] = segRange(g), lostA = Object.values(S.marks).filter(m => seg(m.f) === g && (m.f < a || m.f > b)).length;
+    removeFrames([[sa, a - 1], [b + 1, sb]]); cur = Math.max(0, Math.min(total - 1, a - (a - sa))); await seek(cur); render(); toast(`Trimmed ${segName(g)} only to ${b - a + 1} frames — the other angle${(S.cuts || []).length > 1 ? 's are' : ' is'} untouched${lostA ? ` (${lostA} click${lostA > 1 ? 's' : ''} outside it removed)` : ''}. Undo trim brings it back.`); return; }
   const lost = Object.values(S.marks).filter(m => m.f < a || m.f > b).length + S.steps.filter(m => m.f < a || m.f > b).length;
   applyTrim(a, b); cur = Math.max(0, Math.min(total - 1, cur - a)); await seek(cur); render();
   toast(`Trimmed to ${total} frames (${tm(total - 1).toFixed(1)} s)${lost ? ` — ${lost} click${lost > 1 ? 's' : ''} outside the trim were removed` : ''}. Undo trim brings it back.`);
 };
-$('trimUndo').onclick = async () => { const h = trimHist.pop(); if (!h) { toast('Nothing to undo'); return; } SRC.off = h.off; total = h.total; S = JSON.parse(h.S); bmpCache.forEach(x => x.close()); bmpCache.clear(); for (const k in camCache) delete camCache[k]; bindAll(); await seek(Math.min(cur, total - 1)); render(); toast('Trim undone'); };
+$('trimUndo').onclick = async () => { const h = trimHist.pop(); if (!h) { toast('Nothing to undo'); return; } if (h.frames) SRC.frames = h.frames; SRC.off = h.off; total = h.total; S = JSON.parse(h.S); bmpCache.forEach(x => x.close()); bmpCache.clear(); for (const k in camCache) delete camCache[k]; bindAll(); await seek(Math.min(cur, total - 1)); render(); toast('Trim undone'); };
 
 // ---------- follow the camera through an angle ----------
 function idH() { return [1, 0, 0, 0, 1, 0, 0, 0, 1]; }
@@ -419,7 +440,7 @@ async function followCam(start, quiet, tasksIn) {
 $('follow').onclick = () => followCam();
 $('autoBtn').onclick = () => autoCal();
 
-function cutUI() { const g = seg(cur), n = (S.cuts || []).length + 1; $('angInfo').textContent = vw ? `${segName(g)} of ${n}` : ''; $('cutHere').disabled = !vw || cur === 0 || (S.cuts || []).includes(cur); $('joinPrev').disabled = !vw || g === 0; }
+function cutUI() { const g = seg(cur), n = (S.cuts || []).length + 1; $('angInfo').textContent = vw ? `${S.gf ? `Play ${S.gf.i + 1} of ${S.gf.n} · ` : ''}${segName(g)} of ${n}` : ''; $('gfNav').style.display = S.gf ? 'flex' : 'none'; $('cutHere').disabled = !vw || cur === 0 || (S.cuts || []).includes(cur); $('joinPrev').disabled = !vw || g === 0; }
 $('cutHere').onclick = () => { if (!vw || cur === 0) return; push(); S.cuts = [...new Set([...(S.cuts || []), cur])].sort((a, b) => a - b); render(); toast('New camera angle starts at frame ' + cur); };
 $('joinPrev').onclick = () => { const g = seg(cur); if (!g) return; push(); const c = S.cuts[g - 1]; S.cuts = S.cuts.filter(x => x !== c); render(); toast('Joined with the previous angle'); };
 
@@ -1061,6 +1082,67 @@ function ballPeaks(g, Ts, cx, cy, R) { cx = Math.round(cx); cy = Math.round(cy);
 function ballPred(hist, f) { const h = hist.filter(q => f - q.f <= 8).slice(-6); if (h.length < 4) return null; const fit = key => { let S0 = 0, S1 = 0, S2 = 0, S3 = 0, S4 = 0, T0 = 0, T1 = 0, T2 = 0; h.forEach(q => { const k = q.f - f, v = q[key]; S0++; S1 += k; S2 += k * k; S3 += k ** 3; S4 += k ** 4; T0 += v; T1 += v * k; T2 += v * k * k; });
     const M = [[S0, S1, S2, T0], [S1, S2, S3, T1], [S2, S3, S4, T2]]; for (let i = 0; i < 3; i++) { let p = i; for (let k = i + 1; k < 3; k++) if (Math.abs(M[k][i]) > Math.abs(M[p][i])) p = k; [M[i], M[p]] = [M[p], M[i]]; if (Math.abs(M[i][i]) < 1e-9) return null; for (let k = 0; k < 3; k++) if (k !== i) { const fc = M[k][i] / M[i][i]; for (let j = i; j < 4; j++) M[k][j] -= fc * M[i][j]; } } return M[0][3] / M[0][0]; };
   const x = fit('x'), y = fit('y'); return x == null || y == null ? null : [x, y]; }
+
+// ---------- game film: split a long DVSport export into plays, pair wide with tight, open one play at a time ----------
+const GF = { wide: null, tight: null, off: 0, both: false, busy: false, saved: {} };
+const gfCanvas = document.createElement('canvas'), gfx = gfCanvas.getContext('2d', { willReadFrequently: true });
+function gfSeek(v, t) { return new Promise(res => { const tt = Math.max(0, Math.min(v.duration - 0.001, t)); if (Math.abs(v.currentTime - tt) < 1e-4 && v.readyState >= 2) return res(); const done = () => { v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); v.currentTime = tt; setTimeout(done, 2000); }); }
+const gfSmall = v => smallGray(v);
+async function gfFps(v) { // count how often the picture actually changes in a short stretch with motion
+  const rates = [23.976, 25, 29.97, 30, 50, 59.94, 60], votes = {};
+  for (const frac of [0.2, 0.45, 0.7]) { const t0 = v.duration * frac; let prev = null, ch = 0; const dt = 1 / 240, N = 48;
+    for (let k = 0; k <= N; k++) { await gfSeek(v, t0 + k * dt); const g = gfSmall(v); if (prev) { let d = 0; for (let i = 0; i < g.length; i++) d += Math.abs(g[i] - prev[i]); if (d / g.length > 0.6) ch++; } prev = g; }
+    const est = ch / (N * dt); if (ch >= 3) { const r = rates.reduce((a, b) => Math.abs(b - est) < Math.abs(a - est) ? b : a); votes[r] = (votes[r] || 0) + 1; } }
+  const best = Object.entries(votes).sort((a, b) => b[1] - a[1])[0]; return best ? +best[0] : S.fps; }
+async function gfSplit(v, fps, label) { // hard cuts between clips; anything under a second (titles, black) is dropped
+  const dt = 0.2, n = Math.floor(v.duration / dt), sg = [];
+  for (let k = 0; k <= n; k++) { await gfSeek(v, k * dt); sg.push(gfSmall(v)); if (k % 25 === 0) { $('gfStatus').textContent = `${label}: finding plays… ${Math.round(k / n * 100)}%`; await new Promise(r => setTimeout(r, 0)); } }
+  const dark = g => { let m = 0, s = 0; for (const x of g) { m += x; s += x * x; } m /= g.length; return m < 18 || Math.sqrt(s / g.length - m * m) < 6; };
+  const cutsAt = []; for (let k = 1; k < sg.length; k++) if (dark(sg[k]) !== dark(sg[k - 1]) || (!dark(sg[k]) && similar(sg[k - 1], sg[k]) < CUT)) cutsAt.push(k);
+  // refine each to the exact frame, and keep it only if it is a true hard cut (a fast pan changes a lot over 0.2 s but little frame to frame)
+  const fr = async f => { await gfSeek(v, (f + 0.5) / fps); return gfSmall(v); }, same = (x, y) => dark(x) === dark(y) && (dark(x) || similar(x, y) >= STEADY);
+  const exact = []; for (const k of cutsAt) { const lo = Math.max(0, Math.floor((k - 1) * dt * fps) - 2), hi = Math.ceil(k * dt * fps) + 2, g = []; for (let f = lo; f <= hi; f++) g.push(await fr(f));
+    for (let i = 1; i < g.length; i++) { const hard = dark(g[i]) !== dark(g[i - 1]) || (!dark(g[i]) && similar(g[i - 1], g[i]) < CUT); if (hard && (i < 2 || same(g[i - 2], g[i - 1])) && (i + 1 >= g.length || same(g[i], g[i + 1]))) { exact.push(lo + i); break; } } }
+  const total = Math.floor(v.duration * fps), bounds = [0, ...exact, total], plays = [];
+  for (let i = 0; i < bounds.length - 1; i++) { const a = bounds[i], b = bounds[i + 1] - 1; if (b - a < fps * 1.0) continue; const mid = (a + b) / 2 / fps, k = Math.round(mid / dt); if (sg[k] && dark(sg[k])) continue; plays.push({ a, b }); }
+  for (const p of plays) { await gfSeek(v, ((p.a + p.b) / 2 + 0.5) / fps); const c = document.createElement('canvas'); c.width = 160; c.height = Math.round(160 * v.videoHeight / v.videoWidth); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); p.thumb = c.toDataURL('image/jpeg', 0.7); p.sg = gfSmall(v); }
+  return plays; }
+async function gfLoad(which, file) {
+  if (GF.busy) return; GF.busy = true; try {
+    const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.playsInline = true; v.src = URL.createObjectURL(file);
+    await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('this browser cannot read that video file')); });
+    $('gfStatus').textContent = `${file.name}: checking the frame rate…`; const fps = await gfFps(v);
+    const plays = await gfSplit(v, fps, file.name); GF[which] = { file, v, fps, plays, name: file.name.replace(/\.[^.]+$/, '') };
+    $('gfStatus').textContent = `${file.name}: ${plays.length} clips at ${fps} fps`; gfDraw();
+  } catch (e) { $('gfStatus').textContent = 'Could not read that file: ' + (e.message || e); } finally { GF.busy = false; } }
+function gfPairs() { // play list: wide i with tight i+offset, or (one file, both angles) clips taken two at a time
+  const W = GF.wide; if (!W) return []; if (GF.both) { const out = []; for (let i = 0; i + 1 < W.plays.length; i += 2) out.push({ w: { src: W, p: W.plays[i] }, t: { src: W, p: W.plays[i + 1] } }); return out; }
+  return W.plays.map((p, i) => { const tp = GF.tight && GF.tight.plays[i + GF.off]; return { w: { src: W, p }, t: tp ? { src: GF.tight, p: tp } : null }; }); }
+function gfDraw() { const P = gfPairs(), cur0 = S.gf && S.gf.i;
+  $('gfList').innerHTML = P.length ? P.map((q, i) => `<div class="gfrow${i === cur0 ? ' on' : ''}"><b>${i + 1}</b>${[q.w, q.t].map(x => x ? `<figure><img src="${x.p.thumb}"><figcaption>${((x.p.b - x.p.a + 1) / x.src.fps).toFixed(1)} s</figcaption></figure>` : '<figure class="none">no tight clip</figure>').join('')}<button data-gfopen="${i}" class="primary">Open</button></div>`).join('') : '<i>Load the wide film to list its plays.</i>';
+  $('gfOff').textContent = GF.off >= 0 ? `+${GF.off}` : GF.off; $('gfOffRow').style.display = GF.tight && !GF.both ? 'flex' : 'none'; }
+async function gfExtract(x, label, base) { const v = x.src.v, fps = x.src.fps, out = []; const W = v.videoWidth, H = v.videoHeight; gfCanvas.width = W; gfCanvas.height = H;
+  for (let f = x.p.a; f <= x.p.b; f++) { await gfSeek(v, (f + 0.5) / fps); gfx.drawImage(v, 0, 0, W, H); const blob = await new Promise(r => gfCanvas.toBlob(r, 'image/jpeg', 0.9)); out.push({ t: (base + out.length) * 1000 / fps, blob, sg: smallGray(v), k: base + out.length });
+    if ((f - x.p.a) % 20 === 0) { toast(`${label}: pulling frames ${Math.round((f - x.p.a) / (x.p.b - x.p.a + 1) * 100)}%`); await new Promise(r => setTimeout(r, 0)); } }
+  return out; }
+async function gfOpen(i) { const P = gfPairs(), q = P[i]; if (!q || GF.busy) return; GF.busy = true; $('mGF').hidden = true;
+  try { stopPreview && stopPreview(); if (S.gf && SRC && SRC.frames) GF.saved[S.gf.i] = { S: JSON.stringify(S), keep: SRC.frames.map(f => f.k) }; const wf = await gfExtract(q.w, `Play ${i + 1} wide`, 0), tf = q.t ? await gfExtract(q.t, `Play ${i + 1} tight`, wf.length + 2) : [];
+    const name = `${GF.wide.name} · play ${i + 1}`; await loadClip(wf.concat(tf), name);
+    S.cuts = tf.length ? [wf.length] : []; S.fps = q.w.src.fps; $('fps').value = S.fps; S.fpsSure = true; S.timeBy = 'frames'; $('timeBy').value = 'frames'; S.capInfo = null;
+    S.gf = { i, n: P.length, wide: GF.wide.name, tight: GF.tight ? GF.tight.name : null };
+    const sv = GF.saved[i]; if (sv) { const keep = new Set(sv.keep); SRC.frames = SRC.frames.filter(f => keep.has(f.k)); total = SRC.frames.length; S = JSON.parse(sv.S); trimHist = []; bmpCache.forEach(x => x.close()); bmpCache.clear(); for (const k in camCache) delete camCache[k]; await seek(0); }
+    bindAll(); render(); if (sv) { toast(`Play ${i + 1} of ${P.length}: back where you left it.`); return; }
+    toast(`Play ${i + 1} of ${P.length}: ${wf.length} wide frames${tf.length ? ` + ${tf.length} tight` : ''}, every frame at ${S.fps} fps — exact timing. Trim each angle with Start here [ / End here ] inside that angle.`);
+  } finally { GF.busy = false; } }
+
+$('gfBtn').onclick = () => { $('mGF').hidden = false; gfDraw(); };
+$('gfClose').onclick = () => $('mGF').hidden = true;
+$('gfWide').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) gfLoad('wide', f); };
+$('gfTight').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) gfLoad('tight', f); };
+$('gfBoth').onchange = () => { GF.both = $('gfBoth').checked; gfDraw(); };
+$('gfMinus').onclick = () => { GF.off--; gfDraw(); }; $('gfPlus').onclick = () => { GF.off++; gfDraw(); };
+$('gfList').onclick = e => { const b = e.target.closest('[data-gfopen]'); if (b) gfOpen(+b.dataset.gfopen); };
+$('gfPrev').onclick = () => { if (S.gf && GF.wide) gfOpen(S.gf.i - 1); else $('gfBtn').click(); }; $('gfNext').onclick = () => { if (S.gf && GF.wide) gfOpen(S.gf.i + 1); else $('gfBtn').click(); };
 $('track').onclick = async () => {
   const f0 = cur, b0 = S.frames[f0] && S.frames[f0].ball; if (!b0) { toast('Switch to Ball and click the ball on this frame first'); return; }
   push(); tracking = true; $('track').hidden = true; $('stopT').hidden = false;
@@ -1414,12 +1496,12 @@ document.addEventListener('drop', e => { const f = e.dataTransfer.files && e.dat
 // ---------- autosave: the kick you're working on survives a reload or a new version ----------
 const WK = { db: null, sig: null, t: null };
 const wdb = () => WK.db || (WK.db = new Promise((res, rej) => { const r = indexedDB.open('kftWork', 1); r.onupgradeneeded = () => { r.result.createObjectStore('meta'); r.result.createObjectStore('frames'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
-const wtx = async (stores, mode, fn) => { const db = await wdb(); return new Promise((res, rej) => { const tx = db.transaction(stores, mode); const out = fn(tx); tx.oncomplete = () => res(out && out.result !== undefined ? out.result : out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); }); };
+const wtx = async (stores, mode, fn) => { const db = await wdb(); return new Promise((res, rej) => { const tx = db.transaction(stores, mode); const out = fn(tx); tx.oncomplete = () => res(out instanceof IDBRequest ? out.result : out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); }); };
 async function autosave() { try { if (!SRC || !vw) return; const live = SRC.kind === 'live', sig = live ? `${SRC.frames.length}:${OFF()}:${total}:${SRC.frames[0] && SRC.frames[0].t}` : 'video';
     if (live && sig !== WK.sig) { const fr = SRC.frames.slice(OFF(), OFF() + total); await wtx(['frames'], 'readwrite', tx => { const st = tx.objectStore('frames'); st.clear(); fr.forEach((f, i) => st.put({ t: f.t, blob: f.blob }, i)); }); WK.sig = sig; }
     const st = JSON.parse(JSON.stringify(S)); await wtx(['meta'], 'readwrite', tx => tx.objectStore('meta').put({ S: st, live, n: live ? total : 0, video: S.video, at: Date.now(), sig }, 'cur')); } catch (e) { console.warn('autosave', e); } }
 function autosaveSoon() { clearTimeout(WK.t); WK.t = setTimeout(autosave, 1500); }
-async function checkResume() { try { const m = await wtx(['meta'], 'readonly', tx => tx.objectStore('meta').get('cur')); if (!m || SRC) return; const b = $('resumeBar'); b.hidden = false;
+async function checkResume() { try { const m = await wtx(['meta'], 'readonly', tx => tx.objectStore('meta').get('cur')); if (!m || !m.at || SRC) return; const b = $('resumeBar'); b.hidden = false;
     $('resumeTxt').textContent = `Pick up where you left off: ${m.video || 'kick'}${m.live ? ` · ${m.n} frames` : ''} · saved ${new Date(m.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
     $('resumeGo').onclick = async () => { b.hidden = true; toast('Restoring your last kick…'); const d = m.S;
       if (m.live) { const all = await wtx(['frames'], 'readonly', tx => tx.objectStore('frames').getAll()); if (!all.length) { toast('The frames weren\'t saved — open your session file instead'); return; } await loadClip(all, d.video); const ci = { capInfo: S.capInfo, fpsSure: S.fpsSure }; S = Object.assign(fresh(), d, d.capInfo ? {} : ci); WK.sig = m.sig; }
@@ -1427,7 +1509,7 @@ async function checkResume() { try { const m = await wtx(['meta'], 'readonly', t
       bindAll(); render(); toast(m.live ? 'Back where you left off' : 'Settings and clicks restored — load ' + (d.video || 'the video') + ' to see the frames'); };
     $('resumeNo').onclick = () => { b.hidden = true; }; } catch (e) { console.warn('resume', e); } }
 checkResume();
-window.kftState = () => S; window.kftSrc = () => SRC;
+window.kftState = () => S; window.kftSrc = () => SRC; window.kftT = { GF, seek: f => seek(f), total: () => total };
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
 render();
 
@@ -1577,7 +1659,7 @@ const LK = 'kftLibrary';
 const col = (i, n) => n <= 6 ? ['#c8102e', '#1f6fd6', '#11865b', '#e08a00', '#7a3fd1', '#0aa3b5'][i] : `hsl(${Math.round(i * 137.5) % 360},70%,42%)`;
 // storage: IndexedDB (room for a season), falling back to localStorage
 const idb = () => new Promise((res, rej) => { try { const r = indexedDB.open('kftLibrary', 1); r.onupgradeneeded = () => r.result.createObjectStore('kicks', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
-const txp = (db, mode, fn) => new Promise((res, rej) => { const tx = db.transaction('kicks', mode), st = tx.objectStore('kicks'); const out = fn(st); tx.oncomplete = () => res(out && out.result !== undefined ? out.result : out); tx.onerror = () => rej(tx.error); });
+const txp = (db, mode, fn) => new Promise((res, rej) => { const tx = db.transaction('kicks', mode), st = tx.objectStore('kicks'); const out = fn(st); tx.oncomplete = () => res(out instanceof IDBRequest ? out.result : out); tx.onerror = () => rej(tx.error); });
 let useLS = false;
 async function libGet() {
   if (!useLS) { try { const db = await idb(); let old = []; try { old = JSON.parse(localStorage.getItem(LK) || '[]'); } catch {} if (old.length) { await txp(db, 'readwrite', st => old.forEach(k => st.put(k))); try { localStorage.removeItem(LK); } catch {} }
