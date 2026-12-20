@@ -79,7 +79,7 @@ label.f{display:grid;gap:2px;font-size:12px;font-weight:600;color:var(--mute);te
 .picrow{display:flex;gap:6px}.picrow img{width:100%;max-width:240px;aspect-ratio:1;object-fit:cover;border-radius:6px;background:#000}
 table.cmp{border-collapse:collapse;font-size:13px;width:100%}table.cmp td,table.cmp th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}table.cmp th{position:sticky;top:0;background:#fff}
 </style></head><body>
-<header><h1>Kick Flight Tracker</h1><span class="sub">FG · PAT · Punt · Kickoff — game film, one angle at a time · <span id="ver">version Dec 19 19:44</span></span>
+<header><h1>Kick Flight Tracker</h1><span class="sub">FG · PAT · Punt · Kickoff — game film, one angle at a time · <span id="ver">version Dec 19 20:27</span></span>
 <span style="margin-left:auto" class="bar"><button id="libAdd" title="Save this kick's strike picture, steps, flight and numbers so you can compare kicks">Add to library</button><button id="libCmp">Compare kicks</button><button id="saveS">Save session</button><label class="btn" for="openS">Open session</label><input type="file" id="openS" accept=".json" hidden></span></header>
 <main>
 <section>
@@ -103,9 +103,9 @@ table.cmp{border-collapse:collapse;font-size:13px;width:100%}table.cmp td,table.
     <div class="bar" style="margin-top:8px">
       <div class="seg"><button id="mCal">Calibrate</button><button id="mBall">Ball</button><button id="mMark">Measure</button></div>
       <select id="markSel" hidden style="max-width:230px"></select>
-      <button id="autoBtn" title="Find the yard lines and hash marks on this frame and calibrate it — you confirm (A)">Auto (A)</button><button id="follow" title="Carry this frame's calibration through the whole camera angle as the camera pans">Follow (F)</button><button id="track" class="primary">Track ball</button>
+      <button id="autoBtn" title="Find the yard lines and hash marks on this frame and calibrate it — you confirm (A)">Auto (A)</button><button id="numBtn" title="Drag a box around a yard number and say which one it is — big, easy targets the camera follow can hold onto (N)">Number (N)</button><button id="follow" title="Carry this frame's calibration through the whole camera angle as the camera pans">Follow (F)</button><button id="track" class="primary">Track ball</button>
       <button id="stopT" hidden>Stop</button><label id="lConfirm" title="Ball tracking stops on every frame and shows where it thinks the ball is: Enter = yes, or click the ball. Slower, but nothing is guessed." style="display:flex;gap:4px;align-items:center;font-size:12px;white-space:nowrap"><input type="checkbox" id="confirmEach">Check each</label>
-      <button id="delP" title="Remove the point under the mouse on this frame (Delete)">Delete</button><button id="clrAuto">Clear tracking ▸</button><button id="clrF" title="Remove calibration and ball on this frame">Clear frame</button>
+      <button id="delP" title="Remove the point under the mouse on this frame (Delete)">Delete</button><button id="clrAuto">Clear tracking ▸</button><button id="clrF" title="Remove calibration and ball on this frame">Clear frame</button><button id="clrAll" title="Wipe every point on this clip: calibration, ball, measure clicks, timing">Clear all</button>
       <button id="undo">Undo</button>
     </div>
     <div id="stage"><div id="empty"><b>Click Watch screen and pick the DVSport window</b>Then press Record, play the kick in DVSport, and press Stop. The tracker keeps every frame of that kick to work on. Both angles can be in one recording.</div><canvas id="cv" hidden></canvas></div>
@@ -158,10 +158,12 @@ table.cmp{border-collapse:collapse;font-size:13px;width:100%}table.cmp td,table.
 <div class="klist" id="libList"></div><div id="libView"></div></div></div>
 <div id="resumeBar" hidden style="position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:50;background:#13243a;color:#fff;border-radius:10px;padding:8px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:14px"><span id="resumeTxt"></span><button id="resumeGo" class="primary">Resume</button><button id="resumeNo">Start fresh</button></div>
 <div id="mGF" hidden><div class="lbox" style="max-width:980px"><div class="row"><h3 style="margin:0">Game film</h3><span style="flex:1"></span><button id="gfClose">Close</button></div>
-<div class="row" style="font-size:13px;color:#555">Load the whole-game export from DVSport for each angle. The tool splits it at every clip change, pairs play 1 wide with play 1 tight, and opens one play at a time with every frame — exact timing, no screen recording.</div>
-<div class="row"><label class="btn" for="gfWide">Wide film…</label><input type="file" id="gfWide" accept="video/*" hidden><label class="btn" for="gfTight">Tight film…</label><input type="file" id="gfTight" accept="video/*" hidden><label style="font-size:13px;display:flex;gap:4px;align-items:center"><input type="checkbox" id="gfBoth">One file has both angles back to back (wide, tight, wide, tight…)</label></div>
-<div class="row" id="gfOffRow" style="display:none;font-size:13px">Tight clips are lined up <button id="gfMinus">−</button><b id="gfOff">+0</b><button id="gfPlus">+</button> from the wide ones — shift if a play is missing in one angle.</div>
+<div class="row" style="font-size:13px;color:#555">Load the whole-game export from DVSport. The tool splits it at every clip change, groups each play's clips (dropping the scoreboard), and opens one play at a time — wide as angle 1, tight as angle 2 — with every frame and exact timing. Nothing is copied or uploaded: the film stays on your computer.</div>
+<div class="row"><label class="f" style="display:flex;gap:4px;align-items:center">How DVSport exported it <select id="gfPat"><option value="sep">Wide and tight in separate files</option><option value="SWT">One file: scoreboard, wide, tight</option><option value="WT">One file: wide, tight</option><option value="SW">One file: scoreboard, wide</option><option value="W">One file: wide only</option></select></label><label class="btn" for="gfWide">Film file…</label><input type="file" id="gfWide" accept="video/*" hidden><label class="btn" for="gfTight" id="gfTightL">Tight film…</label><input type="file" id="gfTight" accept="video/*" hidden></div>
+<div class="row" id="gfOffRow" style="display:none;font-size:13px"><button id="gfMinus">−</button><b id="gfOff">+0</b><button id="gfPlus">+</button> <span id="gfOffTxt"></span></div>
 <div id="gfStatus" style="font-size:13px;color:#11865b;min-height:18px"></div><div id="gfList" class="gflist"></div></div></div>
+<div id="numPop" hidden style="position:fixed;z-index:21;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 8px 24px rgb(0 0 0 / .2);display:grid;gap:7px;width:250px"><label class="f">Which number (−30, +20, 50)<input id="npY" value="-30"></label><label class="f">Side (kicker facing downfield)<select id="npS"><option value="L">Left numbers</option><option value="R">Right numbers</option></select></label><div class="bar"><button class="primary" id="npAdd">Add number</button><button id="npX">Cancel</button></div></div>
+<div id="clrPop" hidden style="position:fixed;z-index:22;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 8px 24px rgb(0 0 0 / .2);display:grid;gap:7px;width:270px"><b>Wipe all points?</b><span style="font-size:12px;color:#555">Calibration, ball, measure clicks and timing. The video stays. Undo brings them back.</span><div class="bar"><button class="primary" id="clrAllGo">Whole clip</button><button id="clrAng">This angle only</button><button id="clrNo">Cancel</button></div></div>
 <div id="toast" hidden></div>
 <video id="vid" muted playsinline preload="auto" style="display:none"></video>
 <video id="lvid" muted playsinline autoplay style="position:fixed;left:-9999px;width:2px;height:2px"></video>
@@ -312,7 +314,7 @@ function camAt(f) {
 function alongLine(cam) { const d = kickDir(), sp = spotPt(); const c = [cam.C[0] - sp[0], cam.C[1] - sp[1]]; const l = Math.hypot(c[0], c[1]) || 1; return Math.abs((c[0] * d[1] - c[1] * d[0]) / l) < Math.sin(20 * Math.PI / 180); }
 
 // ---------- video ----------
-$('vfile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; stopPreview(); vid.src = URL.createObjectURL(f); S.video = f.name; vid.onloadedmetadata = async () => { SRC = { kind: 'file' }; img = vid; vw = vid.videoWidth; vh = vid.videoHeight; total = Math.max(1, Math.floor(vid.duration * S.fps)); cv.hidden = false; $('empty').hidden = true; z = 1; ox = oy = 0; cur = 0; S.cuts = []; await scanCuts(); await seek(0); render(); toast('Loaded ' + f.name + ' — ' + total + ' frames' + (S.cuts.length ? `, ${S.cuts.length + 1} camera angles` : '')); }; };
+$('vfile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; stopPreview(); vid.src = URL.createObjectURL(f); S.video = f.name; vid.onloadedmetadata = async () => { { const keep = { kType: S.kType, los: S.los, hash: S.hash, depth: S.depth, shield: S.shield, dir: S.dir, speed: S.speed, fps: S.fps, foot: S.foot, kicker: S.kicker, snapper: S.snapper, holder: S.holder }; S = Object.assign(fresh(), keep, { video: f.name }); trimHist = []; doubt = null; for (const k in camCache) delete camCache[k]; bindAll(); } SRC = { kind: 'file' }; img = vid; vw = vid.videoWidth; vh = vid.videoHeight; total = Math.max(1, Math.floor(vid.duration * S.fps)); cv.hidden = false; $('empty').hidden = true; z = 1; ox = oy = 0; cur = 0; S.cuts = []; await scanCuts(); await seek(0); render(); toast('Loaded ' + f.name + ' — ' + total + ' frames' + (S.cuts.length ? `, ${S.cuts.length + 1} camera angles` : '')); }; };
 const OFF = () => (SRC && SRC.off) || 0;
 async function liveBmp(f) { if (bmpCache.has(f)) return bmpCache.get(f); const b = await createImageBitmap(SRC.frames[f + OFF()].blob); bmpCache.set(f, b); if (bmpCache.size > 12) { const k = bmpCache.keys().next().value; if (k !== f) { bmpCache.get(k).close(); bmpCache.delete(k); } } return b; }
 // seconds since the first frame (screen capture uses real capture times, so dropped frames don't skew timing)
@@ -400,23 +402,27 @@ async function followCam(start, quiet, tasksIn) {
   if (!manual(f0)) { const [a, b] = segRange(seg(cur)); let best = null; for (let k = a; k <= b; k++) if (manual(k) && (best === null || Math.abs(k - cur) < Math.abs(best - cur))) best = k; if (best === null) { toast('Calibrate a frame in this angle first (4+ points), then press Follow camera'); return; } f0 = best; }
   const [A, B] = segRange(seg(f0)); push(); tracking = true; $('follow').hidden = true; $('stopT').hidden = false;
   // clear old automatic calibrations in this angle (not when continuing after a pause)
-  if (!tasksIn) for (let f = A; f <= B; f++) { const fr = S.frames[f]; if (!fr) continue; if (fr.cal && fr.cal[0] && fr.cal[0].auto) delete fr.cal; delete fr.noCal; delete fr.age; }
-  let done = 0, locks = 0, stopWhy = ''; const clash = [], tasks = tasksIn || [{ start: f0, dir: 1 }, { start: f0, dir: -1 }];
+  if (!tasksIn) for (let f = A; f <= B; f++) { const fr = S.frames[f]; if (!fr) continue; if (fr.cal && fr.cal[0] && fr.cal[0].auto) delete fr.cal; delete fr.noCal; delete fr.age; delete fr.numT; }
+  let done = 0, locks = 0, numLocks = 0, numRec = 0, stopWhy = ''; const clash = [], tasks = tasksIn || [{ start: f0, dir: 1 }, { start: f0, dir: -1 }];
   taskLoop: for (let ti = 0; ti < tasks.length; ti++) { const dir = tasks[ti].dir, s0 = tasks[ti].start; if (!manual(s0)) continue;
     // measure each frame against a fixed reference frame (the anchor), so a still camera adds no drift at all;
     // move the anchor forward only once the camera has really moved
-    await seek(s0); let lastLock = s0, gA = gray(), smA = smallGray(img || vid), calA = frameCal(s0).map(p => ({ ...p })), base = s0, cal = calA, guess = [0, 0], age = 0, prevG = gA, prevCal = calA;
+    await seek(s0); let lastLock = s0, gA = gray(), smA = smallGray(img || vid), calA = frameCal(s0).map(p => ({ ...p })), base = s0, cal = calA, guess = [0, 0], age = 0, prevG = gA, prevCal = calA; const nums = numsStart(s0, gA); let numT = null, Hprev = idH(), Vel = null; const nrm = P => P.map(v => v / P[8]);
     for (let f = s0 + dir; f >= A && f <= B && tracking; f += dir) {
       await seek(f); const g = gray(), sm = smallGray(img || vid);
-      let mv = similar(smA, sm) > 0.997 ? { H: idH(), tx: 0, ty: 0 } : camMotion(gA, g, guess);
-      if (!mv && prevG !== gA) { const m2 = camMotion(prevG, g, [0, 0]); if (m2) { gA = prevG; calA = prevCal; smA = null; mv = m2; } }
+      const Hp = Vel ? nrm(KM.mul(Vel, Hprev)) : null;
+      let mv = smA && similar(smA, sm) > 0.997 ? { H: idH(), tx: 0, ty: 0 } : (Hp && camMotion(gA, g, { H: Hp })) || camMotion(gA, g, guess);
+      if (!mv && prevG !== gA) { const m2 = camMotion(prevG, g, [0, 0]); if (m2) { gA = prevG; calA = prevCal; smA = null; mv = m2; Hprev = idH(); } }
+      if (!mv && nums.length) { const C = numsRecover(nums, g, prevCal); if (C) { cal = calA = prevCal.map(p => { const q = KM.ap(C, p.px, p.py); return { ...p, px: q[0], py: q[1] }; }); gA = g; smA = sm; guess = [0, 0]; mv = { H: idH(), tx: 0, ty: 0 }; numRec++; Hprev = idH(); Vel = null; } }
       if (!manual(f)) { const fd = fieldDoubt(mv); if (fd) { const fr = S.frames[f] = S.frames[f] || {}; if (fr.cal && fr.cal[0] && fr.cal[0].auto) delete fr.cal; doubt = { kind: 'field', f, why: fd, resume: 'follow', tasks: [{ start: f, dir }, ...tasks.slice(ti + 1)] }; break taskLoop; } }
       if (!mv) { (S.frames[f] = S.frames[f] || {}).noCal = true; stopWhy = `lost the field at frame ${f} (picture changed too much) — calibrate a frame there and follow again`; break; }
       const corner = Math.max(...[[0, 0], [vw, 0], [0, vh], [vw, vh]].map(([x, y]) => { const q = KM.ap(mv.H, x, y); return Math.hypot(q[0] - x, q[1] - y); }));
       if (corner < 0.8) mv = { H: idH(), tx: 0, ty: 0 }; // players moving, camera still
+      try { Vel = nrm(KM.mul(mv.H, KM.inv(Hprev))); } catch (e) { Vel = null; } Hprev = mv.H;
       cal = calA.map(p => { const q = KM.ap(mv.H, p.px, p.py); return { ...p, px: q[0], py: q[1] }; }); guess = [mv.tx, mv.ty];
+      numT = null; if (nums.length && !manual(f)) { const Hc = hOf(cal); const nr = Hc && numsStep(nums, g, cal, Hc); if (nr) { numT = nr.seen; if (nr.C) { const sh = Math.max(...cal.map(p => { const q = KM.ap(nr.C, p.px, p.py); return Math.hypot(q[0] - p.px, q[1] - p.py); })); if (sh < 25) { cal = cal.map(p => { const q = KM.ap(nr.C, p.px, p.py); return { ...p, px: q[0], py: q[1] }; }); numLocks++; if (sh > 0.7) { gA = g; smA = sm; calA = cal; guess = [0, 0]; Hprev = idH(); } } } } }
       if (corner >= 0.8) age++;
-      if (Math.hypot(mv.tx, mv.ty) > 18 || corner > 30) { gA = g; smA = sm; calA = cal; guess = [0, 0]; }
+      if (Math.hypot(mv.tx, mv.ty) > 18 || corner > 12) { gA = g; smA = sm; calA = cal; guess = [0, 0]; Hprev = idH(); }
       prevG = g; prevCal = cal;
       if (manual(f)) {
         // reached another calibrated frame: spread the drift back over the followed frames so the two line up exactly
@@ -424,10 +430,10 @@ async function followCam(start, quiet, tasksIn) {
         if (Hf && Hm) { const mid = KM.ap(KM.inv(Hf), vw / 2, vh / 2), q1 = KM.ap(KM.inv(Hm), vw / 2, vh / 2), yd = Math.hypot(mid[0] - q1[0], mid[1] - q1[1]); if (yd > 2.5 + 0.02 * Math.abs(f - base)) clash.push(`frames ${base} and ${f} disagree by about ${yd.toFixed(0)} yds — check the yard-line labels on one of them`); }
         if (Hf && Hm) { const C = KM.mul(Hm, KM.inv(Hf)), n = C[8], Cn = C.map(v => v / n), I = idH(), span = Math.abs(f - base);
           for (let k = base + dir; k !== f; k += dir) { const fr = S.frames[k]; if (!fr || !fr.cal || !fr.cal[0].auto) continue; const w = Math.abs(k - base) / span, Cw = I.map((v, i) => v * (1 - w) + Cn[i] * w); fr.cal = fr.cal.map(p => { const q = KM.ap(Cw, p.px, p.py); return { ...p, px: q[0], py: q[1] }; }); } }
-        base = f; cal = calA = frameCal(f).map(p => ({ ...p })); gA = prevG = g; smA = sm; prevCal = cal; guess = [0, 0]; age = 0; continue;
+        base = f; cal = calA = frameCal(f).map(p => ({ ...p })); gA = prevG = g; smA = sm; prevCal = cal; guess = [0, 0]; age = 0; Hprev = idH(); continue;
       }
-      const fr = S.frames[f] = S.frames[f] || {}; fr.cal = cal.map(p => ({ px: p.px, py: p.py, X: p.X, Y: p.Y, auto: true, fc: true })); fr.age = age; done++;
-      if (Math.abs(f - lastLock) >= 10) { lastLock = f; const lk = lockToLines(fr.cal); if (lk) { fr.cal = lk.map(p => ({ ...p, auto: true, fc: true, lock: true })); fr.age = 0; locks++; cal = calA = fr.cal.map(p => ({ ...p })); gA = prevG = g; smA = sm; prevCal = cal; guess = [0, 0]; age = 0; } }
+      const fr = S.frames[f] = S.frames[f] || {}; fr.cal = cal.map(p => ({ px: p.px, py: p.py, X: p.X, Y: p.Y, auto: true, fc: true })); fr.age = age; if (numT) fr.numT = numT; else delete fr.numT; done++;
+      if (Math.abs(f - lastLock) >= 10) { lastLock = f; let lk = lockToLines(fr.cal); if (lk && numT && numT.length >= 2) { const Hk = hOf(lk), d = Hk ? numT.reduce((e, b) => { const q = KM.ap(Hk, b.X, numY(b.side)); return e + Math.hypot(q[0] - b.cx, q[1] - b.cy); }, 0) / numT.length : 99; if (d > 3) lk = null; } if (lk) { fr.cal = lk.map(p => ({ ...p, auto: true, fc: true, lock: true })); fr.age = 0; locks++; cal = calA = fr.cal.map(p => ({ ...p })); gA = prevG = g; smA = sm; prevCal = cal; guess = [0, 0]; age = 0; Hprev = idH(); } }
       if (done % 5 === 0) { $('fno').textContent = `Following the camera… frame ${f}`; draw(); await new Promise(r => setTimeout(r, 0)); }
     }
     if (!tracking) { stopWhy = 'stopped'; break; }
@@ -435,7 +441,7 @@ async function followCam(start, quiet, tasksIn) {
   tracking = false; $('follow').hidden = false; $('stopT').hidden = true; for (const k in camCache) delete camCache[k];
   if (doubt) { S.clash = clash; await seek(doubt.f); setDoubt(doubt); return; }
   await seek(back); render();
-  S.clash = clash; toast(clash.length ? `Calibrations don't match: ${clash[0]}.` : `Camera followed across ${done} frames${locks ? `, snapped to the painted lines on ${locks}` : ''}${stopWhy ? ' — ' + stopWhy : ''}. Step through and check the blue grid stays on the lines.`);
+  S.clash = clash; toast(clash.length ? `Calibrations don't match: ${clash[0]}.` : `Camera followed across ${done} frames${numLocks ? `, held by the yard numbers on ${numLocks}` : ''}${numRec ? ` (re-found the field from the numbers ${numRec}×)` : ''}${locks ? `, snapped to the painted lines on ${locks}` : ''}${stopWhy ? ' — ' + stopWhy : ''}. Step through and check the blue grid stays on the lines.`);
 }
 $('follow').onclick = () => followCam();
 $('autoBtn').onclick = () => autoCal();
@@ -563,6 +569,70 @@ function zoomAt(k, sx, sy) { const [ix, iy] = toImg(sx, sy); z = Math.max(1, Mat
 $('zi').onclick = () => zoomAt(1.5, cv.clientWidth / 2, cv.clientHeight / 2); $('zo').onclick = () => zoomAt(1 / 1.5, cv.clientWidth / 2, cv.clientHeight / 2); $('zfit').onclick = () => { z = 1; ox = oy = 0; draw(); };
 cv.addEventListener('wheel', e => { if (live && live.view === 'preview') return; e.preventDefault(); const r = cv.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 let drag = null;
+// ---------- yard numbers: box one, say what it is, and the camera follow tracks it (and picks up the next ones from the field map) ----------
+// college/high school: number tops 9 yds from the sideline, 6 ft tall -> centre 8 yds in
+const NUM_IN = 8, numY = side => side === 'L' ? NUM_IN : 160 / 3 - NUM_IN, NUM_XS = [10, 20, 30, 40, 50, 60, 70, 80, 90];
+let numMode = false, numDrag = null, numBox = null;
+function numBoxImg(H, X, side) { // where a number sits on screen: the 2-digit block is about 4 yds wide, 2 yds tall
+  const Y = numY(side), c = KM.ap(H, X, Y), q = [[X - 2, Y - 1], [X + 2, Y - 1], [X - 2, Y + 1], [X + 2, Y + 1]].map(([a, b]) => KM.ap(H, a, b));
+  if (![c, ...q].every(p => isFinite(p[0]) && isFinite(p[1]))) return null; const xs = q.map(p => p[0]), ys = q.map(p => p[1]);
+  return { cx: c[0], cy: c[1], w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; }
+const numR = b => Math.max(6, Math.min(40, Math.round(Math.max(b.w, b.h) / 2) + 2));
+function simFit(src, dst) { // shift (1 point), shift+zoom+turn (2-3 points), or full perspective (4+)
+  const n = src.length; if (!n) return null; if (n >= 4) return KM.homog(src, dst);
+  const ms = src.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]), md = dst.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]);
+  let a = 1, b = 0; if (n >= 2) { let sxx = 0, sab = 0, sba = 0; for (let i = 0; i < n; i++) { const x = src[i][0] - ms[0], y = src[i][1] - ms[1], u = dst[i][0] - md[0], v = dst[i][1] - md[1]; sxx += x * x + y * y; sab += x * u + y * v; sba += x * v - y * u; } if (sxx > 1) { a = sab / sxx; b = sba / sxx; } }
+  return [a, -b, md[0] - a * ms[0] + b * ms[1], b, a, md[1] - b * ms[0] - a * ms[1], 0, 0, 1]; }
+// follow helper: numbers being tracked through one camera angle. Each number keeps the picture it was first seen in (with that frame's camera);
+// every frame that picture is re-drawn the way the current camera should see it, so a match measures the real error — nothing creeps
+function numRef(g, H, X, side) { const b = numBoxImg(H, X, side); if (!b) return null; const hw = Math.round(Math.max(b.w, b.h) * 0.9) + 8, x0 = Math.max(0, Math.round(b.cx - hw)), y0 = Math.max(0, Math.round(b.cy - hw)), x1 = Math.min(vw - 1, Math.round(b.cx + hw)), y1 = Math.min(vh - 1, Math.round(b.cy + hw));
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, d = new Float32Array(w * h); for (let y = 0; y < h; y++) d.set(g.subarray((y0 + y) * vw + x0, (y0 + y) * vw + x0 + w), y * w); return { H: H.slice(), x0, y0, w, h, d, bh: b.h, clip: x0 !== Math.round(b.cx - hw) || y0 !== Math.round(b.cy - hw) || x1 !== Math.round(b.cx + hw) || y1 !== Math.round(b.cy + hw) }; }
+function numT(n, Hc, cx, cy, r) { let M; try { M = KM.mul(n.ref.H, KM.inv(Hc)); } catch (e) { return null; } const R = n.ref, N = 2 * r + 1, p = new Float32Array(N * N); let m = 0, k = 0, outN = 0;
+  for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++, k++) { const q = KM.ap(M, cx + i, cy + j); let x = q[0] - R.x0, y = q[1] - R.y0; if (!(x >= 0 && y >= 0 && x < R.w - 1 && y < R.h - 1)) { if (!isFinite(x) || !isFinite(y) || ++outN > N * N * 0.2) return null; x = Math.max(0, Math.min(R.w - 1.001, x)); y = Math.max(0, Math.min(R.h - 1.001, y)); }
+    const xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi, o = yi * R.w + xi; const v = R.d[o] * (1 - fx) * (1 - fy) + R.d[o + 1] * fx * (1 - fy) + R.d[o + R.w] * (1 - fx) * fy + R.d[o + R.w + 1] * fx * fy; p[k] = v; m += v; }
+  m /= p.length; let s2 = 0; for (k = 0; k < p.length; k++) { p[k] -= m; s2 += p[k] * p[k]; } return { p, r, s: Math.sqrt(s2) || 1 }; }
+function numsStart(f, g) { const fr = S.frames[f] || {}, list = [], H = frameCal(f) && hOf(frameCal(f)); if (!H) return list;
+  (fr.nums || []).forEach(b => { if (!(fr.cal || []).some(p => p.num && Math.abs(p.X - b.X) < 0.05 && Math.abs(p.Y - numY(b.side)) < 0.05)) return; const ref = numRef(g, H, b.X, b.side); if (ref) list.push({ X: b.X, side: b.side, ref, user: true }); });
+  return list; }
+function numsStep(nums, g, cal, H) { // H = this frame's camera from the frame-to-frame motion; returns the correction it implies
+  const src = [], dst = [], seen = [];
+  for (const n of nums) { const b = numBoxImg(H, n.X, n.side); if (!b) continue; const r = numR(b); if (b.cx - r < 2 || b.cy - r < 2 || b.cx + r > vw - 3 || b.cy + r > vh - 3) { n.out = true; continue; } n.out = false;
+    const T = numT(n, H, b.cx, b.cy, r); if (!T || T.s / (2 * r + 1) < 4) { n.out = true; continue; }
+    const m = match(g, T, b.cx, b.cy, Math.max(6, Math.round(r * 0.35)), 0.003); if (m.score < 0.7) { n.miss = (n.miss || 0) + 1; continue; } n.miss = 0;
+    src.push([b.cx, b.cy]); dst.push([m.x, m.y]); seen.push({ n, m, b }); }
+  // older pictures count more: each pick-up carries whatever error the camera had when it was taken
+  let C = null, fitErr = 99; if (src.length) { const ws = [], wd = []; seen.forEach((q, i) => { const k = q.n.user ? 4 : Math.min(3, 1 + (q.n.gen === undefined ? 0 : Math.max(0, 2 - q.n.gen))); for (let t = 0; t < k; t++) { ws.push(src[i]); wd.push(dst[i]); } }); C = simFit(src.length >= 4 ? ws : src, src.length >= 4 ? wd : dst); if (C) { const err = src.map((p, i) => { const q = KM.ap(C, p[0], p[1]); return Math.hypot(q[0] - dst[i][0], q[1] - dst[i][1]); }); fitErr = Math.max(...err); if (fitErr > 4) C = null; } }
+  // the field map: numbers that come into view get picked up from where the (corrected) camera says they are; one hidden too long by players is picked up again
+  const Hn = C ? KM.mul(C, H) : (src.length ? null : H);
+  const gen = seen.length ? Math.min(...seen.map(q => q.n.user ? 0 : (q.n.gen ?? 1))) + 1 : 9;
+  if (Hn && ((src.length >= 3 && fitErr < 1.5) || (src.length >= 2 && fitErr < 1) || !nums.some(n => n.user))) for (const X of NUM_XS) for (const side of ['L', 'R']) { const old = nums.find(n => n.X === X && n.side === side); if (old && !(((old.miss || 0) >= 12 || old.ref.clip || (old.out && !old.user)) && src.length >= 2)) continue;
+    const b = numBoxImg(Hn, X, side); if (!b || b.h < 10 || b.w < 14) continue; const r = numR(b); if (b.cx - r < 8 || b.cy - r < 8 || b.cx + r > vw - 9 || b.cy + r > vh - 9) continue;
+    const ref = numRef(g, Hn, X, side); if (!ref) continue; const T = numT({ ref }, Hn, b.cx, b.cy, r); if (!T || T.s / (2 * r + 1) < 6) continue; // no painted number there
+    if (old) { old.ref = ref; old.miss = 0; old.gen = gen; } else nums.push({ X, side, ref, gen }); }
+  return { C, n: src.length, seen: seen.map(s => ({ X: s.n.X, side: s.n.side, cx: s.m.x, cy: s.m.y, w: s.b.w, h: s.b.h })) }; }
+function numsRecover(nums, g, prevCal) { // the frame-to-frame match failed: look for the numbers in a wider area
+  const H = hOf(prevCal); if (!H) return null; const src = [], dst = [];
+  for (const n of nums) { const b = numBoxImg(H, n.X, n.side); if (!b) continue; const r = numR(b); if (b.cx - r < 2 || b.cy - r < 2 || b.cx + r > vw - 3 || b.cy + r > vh - 3) continue;
+    const T = numT(n, H, b.cx, b.cy, r); if (!T) continue; const m = match(g, T, b.cx, b.cy, 40, 0.002); if (m.score >= 0.75) { src.push([b.cx, b.cy]); dst.push([m.x, m.y]); } }
+  if (src.length < 2) return null; return simFit(src, dst); }
+$('numBtn').onclick = () => { if (!vw) return; if (mode !== 'cal') setMode('cal'); numMode = !numMode; $('numBtn').classList.toggle('on', numMode); toast(numMode ? 'Drag a box around a yard number (both digits). Then say which number it is.' : 'Number boxing off'); };
+cv.addEventListener('pointerdown', e => { if (!numMode || mode !== 'cal' || e.button !== 0 || e.shiftKey || !vw) return; e.stopImmediatePropagation(); const r = cv.getBoundingClientRect(); numDrag = toImg(e.clientX - r.left, e.clientY - r.top); numBox = null; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => { if (!numDrag) return; e.stopImmediatePropagation(); const r = cv.getBoundingClientRect(), [x, y] = toImg(e.clientX - r.left, e.clientY - r.top); numBox = { x: Math.min(numDrag[0], x), y: Math.min(numDrag[1], y), w: Math.abs(x - numDrag[0]), h: Math.abs(y - numDrag[1]) }; draw(); });
+cv.addEventListener('pointerup', e => { if (!numDrag) return; e.stopImmediatePropagation(); numDrag = null; justDragged = true; setTimeout(() => justDragged = false, 60);
+  if (!numBox || numBox.w < 8 || numBox.h < 5) { numBox = null; draw(); return; } const p = $('numPop'); p.hidden = false; p.style.left = Math.min(innerWidth - 270, e.clientX + 10) + 'px'; p.style.top = Math.min(innerHeight - 170, e.clientY + 10) + 'px'; $('npY').focus(); $('npY').select(); }, true);
+$('npX').onclick = () => { $('numPop').hidden = true; numBox = null; draw(); };
+$('npAdd').onclick = () => { const X = yardX($('npY').value), side = $('npS').value; if (X == null || X < 5 || X > 95) { toast('Type the number like DVSport: −30, +20 or 50'); return; } const b = numBox; if (!b) return;
+  push(); const fr = S.frames[cur] = S.frames[cur] || {}, Y = numY(side), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  fr.nums = (fr.nums || []).filter(q => !(q.X === X && q.side === side)); fr.nums.push({ X, side, cx, cy, w: b.w, h: b.h });
+  fr.cal = (fr.cal || []).filter(q => !(q.auto) && !(Math.abs(q.X - X) < 0.05 && Math.abs(q.Y - Y) < 0.05)); fr.cal.push({ px: cx, py: cy, X, Y, num: true }); delete fr.noCal;
+  for (const k in camCache) delete camCache[k]; $('numPop').hidden = true; numBox = null; const n = fr.cal.length;
+  toast(n >= 4 ? `Number ${$('npY').value} added — ${n} points, this frame is calibrated. Press Follow and the numbers carry it through the pan.` : `Number ${$('npY').value} added (${n} of 4 points). Box another number or click a hash.`); render(); };
+$('npY').onkeydown = e => { if (e.key === 'Enter') $('npAdd').click(); if (e.key === 'Escape') $('npX').click(); };
+function drawNums() { const fr = S.frames[cur] || {}; ctx.save(); ctx.lineWidth = 2;
+  const box = (b, col, lab) => { const [x0, y0] = toScr(b.cx - b.w / 2, b.cy - b.h / 2), [x1, y1] = toScr(b.cx + b.w / 2, b.cy + b.h / 2); ctx.strokeStyle = col; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); if (lab) { ctx.fillStyle = col; ctx.font = '600 12px system-ui'; ctx.fillText(lab, x0, y0 - 3); } };
+  (fr.nums || []).forEach(b => box(b, '#ffe600', fmtYd(b.X) + ' ' + b.side)); (fr.numT || []).forEach(b => box(b, 'rgba(255,230,0,.55)', fmtYd(b.X)));
+  if (numBox) { const [x0, y0] = toScr(numBox.x, numBox.y), [x1, y1] = toScr(numBox.x + numBox.w, numBox.y + numBox.h); ctx.setLineDash([5, 3]); ctx.strokeStyle = '#ffe600'; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); }
+  ctx.restore(); }
 cv.addEventListener('pointerdown', e => { if (live && live.view === 'preview') return; if (e.button === 1 || e.button === 2 || e.shiftKey) { drag = { x: e.clientX, y: e.clientY, ox, oy, moved: false }; cv.setPointerCapture(e.pointerId); e.preventDefault(); } });
 cv.addEventListener('pointermove', e => { if (!drag) return; const k = base() * z; ox = drag.ox - (e.clientX - drag.x) / k; oy = drag.oy - (e.clientY - drag.y) / k; drag.moved = true; clampView(); draw(); });
 cv.addEventListener('pointerup', () => { setTimeout(() => drag = null, 0); });
@@ -651,6 +721,7 @@ function draw() {
   }
   (fr.cal || []).forEach(p => { const [x, y] = toScr(p.px, p.py); dot(x, y, 5, p.auto || p.inh ? '#7fe3ff' : '#00e5ff'); if (!p.auto || mode === 'cal') tag(fmtYd(p.X) + ' · ' + latName(p.Y) + (p.auto ? ' (auto — drag to fix)' : p.inh ? ' (from camera — drag to fix)' : ''), x + 8, y - 8, p.auto || p.inh ? '#7fe3ff' : '#00e5ff'); });
   drawAuto();
+  drawNums();
   if (sugg && sugg.f === cur) { ctx.save(); ctx.strokeStyle = '#ff9f1a'; ctx.lineWidth = 2.5; sugg.pts.forEach((q, i) => { const [x, y] = toScr(q.x, q.y); ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.stroke(); tag(q.X != null ? fmtYd(q.X) + ' · ' + latName(q.Y) : sugg.kind === 'field' ? 'mark? click to label' : i ? 'or this?' : (sugg.kind === 'snap' ? 'snap ball? Enter' : 'ball? Enter'), x + 12, y - 10, '#ff9f1a'); }); ctx.restore(); }
   if (doubt && doubt.f === cur) { ctx.save(); ctx.strokeStyle = '#ff9f1a'; ctx.lineWidth = 3; ctx.strokeRect(2, 2, cv.clientWidth - 4, cv.clientHeight - 4); if (doubt.kind === 'ball' && doubt.cand && !(fr.ball && !fr.ball.auto)) { const [x, y] = toScr(doubt.cand[0], doubt.cand[1]); ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.stroke(); ctx.setLineDash([]); tag('ball?  Enter = yes', x + 16, y - 10, '#ff9f1a'); } ctx.restore(); }
   if (mode === 'cal' && !(fr.cal && fr.cal.length)) ghostCal().forEach(p => { const [x, y] = toScr(p.px, p.py); ctx.strokeStyle = '#7fe3ff'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.stroke(); ctx.setLineDash([]); tag(fmtYd(p.X) + ' · ' + latName(p.Y) + ' (drag to fix)', x + 9, y - 9, '#7fe3ff'); });
@@ -771,6 +842,15 @@ $('mCal').onclick = () => setMode('cal'); $('mBall').onclick = () => setMode('ba
 $('delP').onclick = delPoint; $('clrAuto').onclick = clearAuto;
 $('todo').addEventListener('click', async e => { const b = e.target.closest('[data-goto]'); if (!b) return; await seek(+b.dataset.goto); setMode('mark'); const s = $('markSel'); if ([...s.options].some(o => o.value === 'postL')) s.value = 'postL'; render(); });
 $('clrF').onclick = () => { if (!S.frames[cur]) return; push(); delete S.frames[cur]; render(); };
+// wipe every click on this clip (or just this camera angle) but keep the video and the kick settings
+function clearAll(angleOnly) { if (!vw) return; push(); const [a, b] = angleOnly && (S.cuts || []).length ? segRange(seg(cur)) : [0, total - 1], inR = f => f >= a && f <= b;
+  for (const k of Object.keys(S.frames)) if (inR(+k)) delete S.frames[k]; for (const k of Object.keys(S.skel || {})) if (inR(+k)) delete S.skel[k];
+  for (const k of Object.keys(S.marks)) if (inR(S.marks[k].f)) delete S.marks[k]; S.steps = S.steps.filter(m => !inR(m.f));
+  if (angleOnly && (S.cuts || []).length) delete S.evs[seg(cur)]; else S.evs = {}; delete S.clash;
+  doubt = null; sugg = null; autoP = null; for (const k in camCache) delete camCache[k]; render(); autosaveSoon && autosaveSoon();
+  toast(`Cleared every point${angleOnly && (S.cuts || []).length ? ' in this camera angle' : ''} — calibration, ball, measure clicks and timing. Undo brings them back.`); }
+$('clrAll').onclick = () => { if (!vw) return; const multi = (S.cuts || []).length > 0; const p = $('clrPop'); p.hidden = false; $('clrAng').hidden = !multi; const r = $('clrAll').getBoundingClientRect(); p.style.left = Math.min(innerWidth - 280, r.left) + 'px'; p.style.top = (r.bottom + 6) + 'px'; };
+$('clrAllGo').onclick = () => { $('clrPop').hidden = true; clearAll(false); }; $('clrAng').onclick = () => { $('clrPop').hidden = true; clearAll(true); }; $('clrNo').onclick = () => $('clrPop').hidden = true;
 $('undo').onclick = () => { const h = hist.pop(); if (!h) return; const v = S.video; S = JSON.parse(h); S.video = v; render(); };
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -788,6 +868,7 @@ document.addEventListener('keydown', e => {
   if (plain && key === 'x') { clearAuto(); return; }
   if (plain && key === 'n' && mode === 'mark' && $('markSel').value === 'skel') { const nj = nextJoint(cur); if (nj) { push(); S.skel = S.skel || {}; const sk = S.skel[cur] = S.skel[cur] || {}; (sk._skip = sk._skip || []).push(nj[0]); render(); } return; }
   if (plain && key === 't') { if (!$('track').hidden) $('track').click(); return; }
+  if (plain && key === 'n') { if (mode === 'cal') $('numBtn').click(); return; }
   if (plain && key === 'f') { if (!$('follow').hidden) $('follow').click(); return; }
   if (plain && e.key === '[') { $('trimA').click(); return; } if (plain && e.key === ']') { $('trimB').click(); return; }
   if (plain && key === 's') { setEv('snap'); return; } if (plain && key === 'h') { setEv('catch'); return; } if (plain && key === 'k') { setEv('contact'); return; } if (plain && key === 'l') { setEv('land'); return; }
@@ -828,12 +909,19 @@ function match(g, Ts, cx, cy, R, lam = 0.004) {
   return best;
 }
 // camera motion between two frames: block matching on a grid of large patches, robust similarity fit (zoom + shift)
+// where to measure camera motion: spots with detail in two directions (hash marks, numbers, where lines cross) — plain turf and the middle of a long line can't show which way the picture slid
+function goodSpots(g, r) { const cand = [], nx = 18, ny = 10, w = 16;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const cx = Math.round(vw * (i + 0.5) / nx), cy = Math.round(vh * (j + 0.5) / ny); if (cx - r - 2 < 0 || cy - r - 2 < 0 || cx + r + 2 >= vw || cy + r + 2 >= vh) continue;
+    let a = 0, b = 0, c = 0; for (let y = cy - w; y <= cy + w; y += 2) for (let x = cx - w; x <= cx + w; x += 2) { const k = y * vw + x, gx = g[k + 1] - g[k - 1], gy = g[k + vw] - g[k - vw]; a += gx * gx; b += gx * gy; c += gy * gy; }
+    const n = (w + 1) * (w + 1), mn = ((a + c) / 2 - Math.sqrt(((a - c) / 2) ** 2 + b * b)) / n; cand.push([cx, cy, mn]); }
+  cand.sort((p, q) => q[2] - p[2]); return cand.filter(c => c[2] > 3).slice(0, 36).map(c => [c[0], c[1]]); }
 function camMotion(g0, g1, guess) { return camMotionFull(g0, g1, guess); }
 function camMotionFull(g0, g1, guess) {
-  const r = 22, R = Math.round(Math.hypot(guess[0], guess[1]) * 0.5) + 14, obs = [];
-  for (let gy = 1; gy <= 5; gy++) for (let gx = 1; gx <= 7; gx++) {
-    const x = Math.round(vw * gx / 8), y = Math.round(vh * gy / 6), T = patch(g0, x, y, r); if (T.s / (2 * r + 1) < 2.5) continue; // too plain to lock onto
-    const m = match(g1, T, x + guess[0], y + guess[1], R, 0.002); if (m.score > 0.6) obs.push({ x, y, dx: m.x - x, dy: m.y - y });
+  // guess: a predicted motion (from the last frames) or just a shift
+  const Hg = guess && guess.H, r = 22, R = Hg ? 10 : Math.round(Math.hypot(guess[0], guess[1]) * 0.5) + 14, obs = [];
+  for (const [x, y] of goodSpots(g0, r)) {
+    const T = patch(g0, x, y, r); if (T.s / (2 * r + 1) < 2.5) continue; // too plain to lock onto
+    const pg = Hg ? KM.ap(Hg, x, y) : [x + guess[0], y + guess[1]], m = match(g1, T, pg[0], pg[1], R, 0.002); if (m.score > 0.6) obs.push({ x, y, dx: m.x - x, dy: m.y - y });
   }
   // little detail on screen (plain turf): fall back to the shared shift of whatever patches did lock on
   const shiftOnly = list => { if (list.length < 2) return null; const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1]; const dx = med(list.map(o => o.dx)), dy = med(list.map(o => o.dy)); if (list.filter(o => Math.hypot(o.dx - dx, o.dy - dy) < 2).length < 2) return null; return { H: [1, 0, dx, 0, 1, dy, 0, 0, 1], tx: dx, ty: dy, rough: true, n: list.filter(o => Math.hypot(o.dx - dx, o.dy - dy) < 2).length }; };
@@ -1084,7 +1172,7 @@ function ballPred(hist, f) { const h = hist.filter(q => f - q.f <= 8).slice(-6);
   const x = fit('x'), y = fit('y'); return x == null || y == null ? null : [x, y]; }
 
 // ---------- game film: split a long DVSport export into plays, pair wide with tight, open one play at a time ----------
-const GF = { wide: null, tight: null, off: 0, both: false, busy: false, saved: {} };
+const GF = { wide: null, tight: null, off: 0, pat: 'sep', busy: false, saved: {} };
 const gfCanvas = document.createElement('canvas'), gfx = gfCanvas.getContext('2d', { willReadFrequently: true });
 function gfSeek(v, t) { return new Promise(res => { const tt = Math.max(0, Math.min(v.duration - 0.001, t)); if (Math.abs(v.currentTime - tt) < 1e-4 && v.readyState >= 2) return res(); const done = () => { v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); v.currentTime = tt; setTimeout(done, 2000); }); }
 const gfSmall = v => smallGray(v);
@@ -1116,18 +1204,19 @@ async function gfLoad(which, file) {
     $('gfStatus').textContent = `${file.name}: ${plays.length} clips at ${fps} fps`; gfDraw();
   } catch (e) { $('gfStatus').textContent = 'Could not read that file: ' + (e.message || e); } finally { GF.busy = false; } }
 function gfPairs() { // play list: wide i with tight i+offset, or (one file, both angles) clips taken two at a time
-  const W = GF.wide; if (!W) return []; if (GF.both) { const out = []; for (let i = 0; i + 1 < W.plays.length; i += 2) out.push({ w: { src: W, p: W.plays[i] }, t: { src: W, p: W.plays[i + 1] } }); return out; }
+  const W = GF.wide; if (!W) return [];
+  if (GF.pat !== 'sep') { const pat = GF.pat.split(''), L = pat.length, out = []; for (let i = Math.max(0, GF.off); i + L - 1 < W.plays.length; i += L) { const g = k => { const j = pat.indexOf(k); return j < 0 ? null : { src: W, p: W.plays[i + j] }; }; out.push({ w: g('W'), t: g('T') }); } return out; }
   return W.plays.map((p, i) => { const tp = GF.tight && GF.tight.plays[i + GF.off]; return { w: { src: W, p }, t: tp ? { src: GF.tight, p: tp } : null }; }); }
 function gfDraw() { const P = gfPairs(), cur0 = S.gf && S.gf.i;
   $('gfList').innerHTML = P.length ? P.map((q, i) => `<div class="gfrow${i === cur0 ? ' on' : ''}"><b>${i + 1}</b>${[q.w, q.t].map(x => x ? `<figure><img src="${x.p.thumb}"><figcaption>${((x.p.b - x.p.a + 1) / x.src.fps).toFixed(1)} s</figcaption></figure>` : '<figure class="none">no tight clip</figure>').join('')}<button data-gfopen="${i}" class="primary">Open</button></div>`).join('') : '<i>Load the wide film to list its plays.</i>';
-  $('gfOff').textContent = GF.off >= 0 ? `+${GF.off}` : GF.off; $('gfOffRow').style.display = GF.tight && !GF.both ? 'flex' : 'none'; }
+  $('gfOff').textContent = GF.off >= 0 ? `+${GF.off}` : GF.off; $('gfOffRow').style.display = GF.wide && (GF.tight || GF.pat !== 'sep') ? 'flex' : 'none'; $('gfOffTxt').textContent = GF.pat !== 'sep' ? 'clips skipped at the start — shift if the plays come out out of step (a scoreboard showing as wide, say).' : 'tight clips shifted from the wide ones — shift if a play is missing in one angle.'; $('gfTightL').style.display = GF.pat === 'sep' ? '' : 'none'; }
 async function gfExtract(x, label, base) { const v = x.src.v, fps = x.src.fps, out = []; const W = v.videoWidth, H = v.videoHeight; gfCanvas.width = W; gfCanvas.height = H;
   for (let f = x.p.a; f <= x.p.b; f++) { await gfSeek(v, (f + 0.5) / fps); gfx.drawImage(v, 0, 0, W, H); const blob = await new Promise(r => gfCanvas.toBlob(r, 'image/jpeg', 0.9)); out.push({ t: (base + out.length) * 1000 / fps, blob, sg: smallGray(v), k: base + out.length });
     if ((f - x.p.a) % 20 === 0) { toast(`${label}: pulling frames ${Math.round((f - x.p.a) / (x.p.b - x.p.a + 1) * 100)}%`); await new Promise(r => setTimeout(r, 0)); } }
   return out; }
 async function gfOpen(i) { const P = gfPairs(), q = P[i]; if (!q || GF.busy) return; GF.busy = true; $('mGF').hidden = true;
   try { stopPreview && stopPreview(); if (S.gf && SRC && SRC.frames) GF.saved[S.gf.i] = { S: JSON.stringify(S), keep: SRC.frames.map(f => f.k) }; const wf = await gfExtract(q.w, `Play ${i + 1} wide`, 0), tf = q.t ? await gfExtract(q.t, `Play ${i + 1} tight`, wf.length + 2) : [];
-    const name = `${GF.wide.name} · play ${i + 1}`; await loadClip(wf.concat(tf), name);
+    const name = `${GF.wide.name} · play ${i + 1}`; if (!q.w) return; await loadClip(wf.concat(tf), name);
     S.cuts = tf.length ? [wf.length] : []; S.fps = q.w.src.fps; $('fps').value = S.fps; S.fpsSure = true; S.timeBy = 'frames'; $('timeBy').value = 'frames'; S.capInfo = null;
     S.gf = { i, n: P.length, wide: GF.wide.name, tight: GF.tight ? GF.tight.name : null };
     const sv = GF.saved[i]; if (sv) { const keep = new Set(sv.keep); SRC.frames = SRC.frames.filter(f => keep.has(f.k)); total = SRC.frames.length; S = JSON.parse(sv.S); trimHist = []; bmpCache.forEach(x => x.close()); bmpCache.clear(); for (const k in camCache) delete camCache[k]; await seek(0); }
@@ -1139,8 +1228,8 @@ $('gfBtn').onclick = () => { $('mGF').hidden = false; gfDraw(); };
 $('gfClose').onclick = () => $('mGF').hidden = true;
 $('gfWide').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) gfLoad('wide', f); };
 $('gfTight').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) gfLoad('tight', f); };
-$('gfBoth').onchange = () => { GF.both = $('gfBoth').checked; gfDraw(); };
-$('gfMinus').onclick = () => { GF.off--; gfDraw(); }; $('gfPlus').onclick = () => { GF.off++; gfDraw(); };
+$('gfPat').onchange = () => { GF.pat = $('gfPat').value; GF.off = 0; GF.saved = {}; gfDraw(); };
+$('gfMinus').onclick = () => { if (GF.pat !== 'sep' && GF.off <= 0) return; GF.off--; GF.saved = {}; gfDraw(); }; $('gfPlus').onclick = () => { GF.off++; GF.saved = {}; gfDraw(); };
 $('gfList').onclick = e => { const b = e.target.closest('[data-gfopen]'); if (b) gfOpen(+b.dataset.gfopen); };
 $('gfPrev').onclick = () => { if (S.gf && GF.wide) gfOpen(S.gf.i - 1); else $('gfBtn').click(); }; $('gfNext').onclick = () => { if (S.gf && GF.wide) gfOpen(S.gf.i + 1); else $('gfBtn').click(); };
 $('track').onclick = async () => {
@@ -1463,7 +1552,7 @@ function evFromMarks() {
 function render() {
   evFromMarks(); if (typeof autosaveSoon === 'function') autosaveSoon();
   $('fno').textContent = vw ? `${cur} / ${total - 1} · ${tm(cur).toFixed(2)} s` : '—';
-  $('clrAuto').textContent = mode === 'cal' ? 'Clear auto cam ▸' : 'Clear tracking ▸'; $('clrAuto').title = mode === 'cal' ? 'Remove automatic camera follow from this frame to the end of this angle (X)' : 'Remove tracked ball points from this frame to the end of this angle (X)'; $('autoBtn').style.display = $('follow').style.display = mode === 'cal' ? '' : 'none'; $('track').style.display = mode === 'ball' ? '' : 'none'; $('lConfirm').style.display = mode === 'ball' ? 'flex' : 'none'; $('mCal').className = mode === 'cal' ? 'on' : ''; $('mBall').className = mode === 'ball' ? 'on' : ''; $('mMark').className = mode === 'mark' ? 'on' : '';
+  $('clrAuto').textContent = mode === 'cal' ? 'Clear auto cam ▸' : 'Clear tracking ▸'; $('clrAuto').title = mode === 'cal' ? 'Remove automatic camera follow from this frame to the end of this angle (X)' : 'Remove tracked ball points from this frame to the end of this angle (X)'; $('autoBtn').style.display = $('numBtn').style.display = $('follow').style.display = mode === 'cal' ? '' : 'none'; if (mode !== 'cal' && numMode) { numMode = false; $('numBtn').classList.remove('on'); } $('track').style.display = mode === 'ball' ? '' : 'none'; $('lConfirm').style.display = mode === 'ball' ? 'flex' : 'none'; $('mCal').className = mode === 'cal' ? 'on' : ''; $('mBall').className = mode === 'ball' ? 'on' : ''; $('mMark').className = mode === 'mark' ? 'on' : '';
   $('markSel').hidden = mode !== 'mark'; fillMarks();
   $('lDepth').hidden = S.kType === 'KO'; $('lShield').hidden = S.kType !== 'P'; $('lHolder').hidden = S.kType !== 'FG'; $('lSnapper').hidden = S.kType === 'KO'; $('lKicker').firstChild.textContent = S.kType === 'P' ? 'Punter' : 'Kicker'; $('lDir').hidden = S.kType === 'FG';
   $('lDepth').firstChild.textContent = S.kType === 'P' ? 'Punter depth (yds)' : 'Hold spot depth (yds)';
@@ -1509,7 +1598,7 @@ async function checkResume() { try { const m = await wtx(['meta'], 'readonly', t
       bindAll(); render(); toast(m.live ? 'Back where you left off' : 'Settings and clicks restored — load ' + (d.video || 'the video') + ' to see the frames'); };
     $('resumeNo').onclick = () => { b.hidden = true; }; } catch (e) { console.warn('resume', e); } }
 checkResume();
-window.kftState = () => S; window.kftSrc = () => SRC; window.kftT = { GF, seek: f => seek(f), total: () => total };
+window.kftState = () => S; window.kftSrc = () => SRC; window.kftT = { GF, seek: f => seek(f), total: () => total, gray: () => gray(), goodSpots, patch, match, camMotionFull };
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
 render();
 
