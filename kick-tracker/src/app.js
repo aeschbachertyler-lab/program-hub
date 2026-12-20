@@ -922,46 +922,72 @@ const GF = { wide: null, tight: null, off: 0, pat: 'sep', busy: false, saved: {}
 const gfCanvas = document.createElement('canvas'), gfx = gfCanvas.getContext('2d', { willReadFrequently: true });
 function gfSeek(v, t) { return new Promise(res => { const tt = Math.max(0, Math.min(v.duration - 0.001, t)); if (Math.abs(v.currentTime - tt) < 1e-4 && v.readyState >= 2) return res(); const done = () => { v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); v.currentTime = tt; setTimeout(done, 2000); }); }
 const gfSmall = v => smallGray(v);
-async function gfFps(v) { // count how often the picture actually changes in a short stretch with motion
-  const rates = [23.976, 25, 29.97, 30, 50, 59.94, 60], votes = {};
-  for (const frac of [0.2, 0.45, 0.7]) { const t0 = v.duration * frac; let prev = null, ch = 0; const dt = 1 / 240, N = 48;
-    for (let k = 0; k <= N; k++) { await gfSeek(v, t0 + k * dt); const g = gfSmall(v); if (prev) { let d = 0; for (let i = 0; i < g.length; i++) d += Math.abs(g[i] - prev[i]); if (d / g.length > 0.6) ch++; } prev = g; }
-    const est = ch / (N * dt); if (ch >= 3) { const r = rates.reduce((a, b) => Math.abs(b - est) < Math.abs(a - est) ? b : a); votes[r] = (votes[r] || 0) + 1; } }
-  const best = Object.entries(votes).sort((a, b) => b[1] - a[1])[0]; return best ? +best[0] : S.fps; }
-async function gfSplit(v, fps, label) { // hard cuts between clips; anything under a second (titles, black) is dropped
-  const dt = 0.2, n = Math.floor(v.duration / dt), sg = [];
-  for (let k = 0; k <= n; k++) { await gfSeek(v, k * dt); sg.push(gfSmall(v)); if (k % 25 === 0) { $('gfStatus').textContent = `${label}: finding plays… ${Math.round(k / n * 100)}%`; await new Promise(r => setTimeout(r, 0)); } }
-  const dark = g => { let m = 0, s = 0; for (const x of g) { m += x; s += x * x; } m /= g.length; return m < 18 || Math.sqrt(s / g.length - m * m) < 6; };
-  const cutsAt = []; for (let k = 1; k < sg.length; k++) if (dark(sg[k]) !== dark(sg[k - 1]) || (!dark(sg[k]) && similar(sg[k - 1], sg[k]) < CUT)) cutsAt.push(k);
-  // refine each to the exact frame, and keep it only if it is a true hard cut (a fast pan changes a lot over 0.2 s but little frame to frame)
-  const fr = async f => { await gfSeek(v, (f + 0.5) / fps); return gfSmall(v); }, same = (x, y) => dark(x) === dark(y) && (dark(x) || similar(x, y) >= STEADY);
-  const exact = []; for (const k of cutsAt) { const lo = Math.max(0, Math.floor((k - 1) * dt * fps) - 2), hi = Math.ceil(k * dt * fps) + 2, g = []; for (let f = lo; f <= hi; f++) g.push(await fr(f));
-    for (let i = 1; i < g.length; i++) { const hard = dark(g[i]) !== dark(g[i - 1]) || (!dark(g[i]) && similar(g[i - 1], g[i]) < CUT); if (hard && (i < 2 || same(g[i - 2], g[i - 1])) && (i + 1 >= g.length || same(g[i], g[i + 1]))) { exact.push(lo + i); break; } } }
-  const total = Math.floor(v.duration * fps), bounds = [0, ...exact, total], plays = [];
-  for (let i = 0; i < bounds.length - 1; i++) { const a = bounds[i], b = bounds[i + 1] - 1; if (b - a < fps * 1.0) continue; const mid = (a + b) / 2 / fps, k = Math.round(mid / dt); if (sg[k] && dark(sg[k])) continue; plays.push({ a, b }); }
-  for (const p of plays) { await gfSeek(v, ((p.a + p.b) / 2 + 0.5) / fps); const c = document.createElement('canvas'); c.width = 160; c.height = Math.round(160 * v.videoHeight / v.videoWidth); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); p.thumb = c.toDataURL('image/jpeg', 0.7); p.sg = gfSmall(v); }
+// Reading a long export by jumping around is very slow (each jump decodes from the last keyframe, which can be seconds away),
+// so the film is played through once, fast, and every picture that goes by is checked for a clip change
+const gfDark = g => { let m = 0, s = 0; for (const x of g) { m += x; s += x * x; } m /= g.length; return m < 18 || Math.sqrt(Math.max(0, s / g.length - m * m)) < 6; };
+const gfHard = (a, b) => gfDark(a) !== gfDark(b) || (!gfDark(b) && similar(a, b) < CUT);
+function gfPlayThrough(v, t0, t1, rate, onFrame, onProg) { return new Promise((res, rej) => {
+  if (!('requestVideoFrameCallback' in v)) { rej(new Error('this browser cannot read video frame by frame — use Chrome or Edge')); return; }
+  let done = false, last = -1, stall = null; const fin = () => { if (done) return; done = true; clearInterval(stall); v.pause(); res(); };
+  const cb = (now, meta) => { if (done) return; const t = meta.mediaTime; if (t >= t0 - 1e-3 && t > last) { last = t; onFrame(t, meta); } if (onProg) onProg(t); if (t >= t1) { fin(); return; } v.requestVideoFrameCallback(cb); };
+  v.onended = fin; let lastT = -1, same = 0; stall = setInterval(() => { if (v.currentTime === lastT) { if (++same > 20) fin(); } else { same = 0; lastT = v.currentTime; } }, 500);
+  const go = () => { v.playbackRate = rate; v.requestVideoFrameCallback(cb); v.play().catch(rej); };
+  if (Math.abs(v.currentTime - t0) < 0.02) go(); else { v.addEventListener('seeked', go, { once: true }); v.currentTime = Math.max(0, t0); } }); }
+async function gfSplit(v, label) {
+  const smp = [{ t: 0, g: smallGray(v) }], thumbs = [{ t: 0, want: 0.8 }]; let rate = 8; try { v.playbackRate = 8; } catch (e) { rate = 4; }
+  const t0 = performance.now();
+  await gfPlayThrough(v, 0, v.duration, rate, t => { smp.push({ t, g: smallGray(v) }); const n = smp.length; if (n >= 2 && gfHard(smp[n - 2].g, smp[n - 1].g)) thumbs.push({ t, want: t + 1 }); if (thumbs.length && thumbs[thumbs.length - 1].want && t >= thumbs[thumbs.length - 1].want) { const c = document.createElement('canvas'); c.width = 160; c.height = Math.round(160 * v.videoHeight / v.videoWidth); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const th = thumbs[thumbs.length - 1]; th.img = c.toDataURL('image/jpeg', 0.7); th.want = 0; } },
+    t => { const el = (performance.now() - t0) / 1000, fr = t / v.duration; $('gfStatus').textContent = `${label}: reading the film… ${Math.round(fr * 100)}%${fr > 0.03 ? ` — about ${Math.max(1, Math.round(el / fr * (1 - fr) / 60))} min left` : ''}`; });
+  // clip changes: a hard change between two pictures that are each steady with their neighbours
+  // (fast camera moves change the picture too, but gradually: a cut is a sudden drop compared with the pictures on either side)
+  const sim = (i, j) => (i < 0 || j >= smp.length) ? 1 : similar(smp[i].g, smp[j].g), cuts = [];
+  for (let k = 1; k < smp.length; k++) { const A = smp[k - 1].g, B = smp[k].g; if (gfDark(A) !== gfDark(B)) { cuts.push(k); continue; } if (gfDark(B)) continue; const s0 = sim(k - 1, k); if (s0 >= CUT) continue; const around = Math.min(sim(k - 2, k - 1), sim(k, k + 1)); if (around - s0 > 0.25 || s0 < 0.05) cuts.push(k); }
+
+  const bounds = [0, ...cuts, smp.length], plays = [];
+  for (let i = 0; i < bounds.length - 1; i++) { const i0 = bounds[i], i1 = bounds[i + 1] - 1, a = smp[i0], z = smp[i1]; if (!a || !z) continue; const mid = smp[(i0 + i1 + 1) >> 1]; if (gfDark(mid.g)) continue;
+    const prevT = i0 > 0 ? smp[i0 - 1].t : 0, nextT = i1 + 1 < smp.length ? smp[i1 + 1].t : v.duration; const th = thumbs.filter(q => q.img && q.t <= a.t + 1e-3).pop() || thumbs.find(q => q.img);
+    let st = 0, n = 0; for (let k = i0 + 1; k <= i1; k++) { st += sim(k - 1, k); n++; }
+    plays.push({ ta: a.t, tb: z.t, lo: prevT, hi: nextT, thumb: th ? th.img : '', sg: mid.g, cutSim: i0 > 0 ? sim(i0 - 1, i0) : 0, still: n >= 2 && st / n > 0.985 && z.t - a.t < 8, short: z.t - a.t < 0.8 }); }
   return plays; }
+const gfMerge = list => list.length === 1 ? list[0] : { ta: list[0].ta, tb: list[list.length - 1].tb, lo: list[0].lo, hi: list[list.length - 1].hi, thumb: list[0].thumb, sg: list[0].sg };
 async function gfLoad(which, file) {
   if (GF.busy) return; GF.busy = true; try {
     const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.playsInline = true; v.src = URL.createObjectURL(file);
     await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('this browser cannot read that video file')); });
-    $('gfStatus').textContent = `${file.name}: checking the frame rate…`; const fps = await gfFps(v);
-    const plays = await gfSplit(v, fps, file.name); GF[which] = { file, v, fps, plays, name: file.name.replace(/\.[^.]+$/, '') };
-    $('gfStatus').textContent = `${file.name}: ${plays.length} clips at ${fps} fps`; gfDraw();
+    const plays = await gfSplit(v, file.name); GF[which] = { file, v, fps: null, plays, name: file.name.replace(/\.[^.]+$/, '') }; GF.saved = {};
+    $('gfStatus').textContent = `${file.name}: ${plays.length} clips found`; gfDraw();
   } catch (e) { $('gfStatus').textContent = 'Could not read that file: ' + (e.message || e); } finally { GF.busy = false; } }
 function gfPairs() { // play list: wide i with tight i+offset, or (one file, both angles) clips taken two at a time
   const W = GF.wide; if (!W) return [];
-  if (GF.pat !== 'sep') { const pat = GF.pat.split(''), L = pat.length, out = []; for (let i = Math.max(0, GF.off); i + L - 1 < W.plays.length; i += L) { const g = k => { const j = pat.indexOf(k); return j < 0 ? null : { src: W, p: W.plays[i + j] }; }; out.push({ w: g('W'), t: g('T') }); } return out; }
-  return W.plays.map((p, i) => { const tp = GF.tight && GF.tight.plays[i + GF.off]; return { w: { src: W, p }, t: tp ? { src: GF.tight, p: tp } : null }; }); }
+  if (GF.pat === 'SWT' || GF.pat === 'SW') { // the scoreboard shot (a still picture) starts each play; wide is next, tight after the biggest picture change
+    // the scoreboard shots all look alike: anything that looks like the first clip (the first scoreboard) starts a new play
+    const sb = W.plays[0], isSB = q => q === sb || (q.still && similar(q.sg, sb.sg) > 0.8) || similar(q.sg, sb.sg) > 0.9;
+    const groups = []; let g = null; W.plays.forEach(q => { if (isSB(q)) { g = []; groups.push(g); } else if (g) g.push(q); else { g = []; groups.push(g); g.push(q); } });
+    return groups.filter(x => x.length).slice(Math.max(0, GF.off)).map(x => { if (GF.pat === 'SW' || x.length === 1) return { w: { src: W, p: gfMerge(x) }, t: null }; let bi = 1; for (let i = 2; i < x.length; i++) if (x[i].cutSim < x[bi].cutSim) bi = i; return { w: { src: W, p: gfMerge(x.slice(0, bi)) }, t: { src: W, p: gfMerge(x.slice(bi)) } }; }); }
+  const merged = which => { const out = []; for (const q of which.plays) { if (q.short && out.length) out[out.length - 1] = gfMerge([out[out.length - 1], q]); else out.push(q); } return out.filter(q => !q.short); };
+  if (GF.pat !== 'sep') { const pat = GF.pat.split(''), L = pat.length, out = [], WP = merged(W); for (let i = Math.max(0, GF.off); i + L - 1 < WP.length; i += L) { const g = k => { const j = pat.indexOf(k); return j < 0 ? null : { src: W, p: WP[i + j] }; }; out.push({ w: g('W'), t: g('T') }); } return out; }
+  const TP = GF.tight ? merged(GF.tight) : []; return merged(W).map((p, i) => { const tp = TP[i + GF.off]; return { w: { src: W, p }, t: tp ? { src: GF.tight, p: tp } : null }; }); }
 function gfDraw() { const P = gfPairs(), cur0 = S.gf && S.gf.i;
-  $('gfList').innerHTML = P.length ? P.map((q, i) => `<div class="gfrow${i === cur0 ? ' on' : ''}"><b>${i + 1}</b>${[q.w, q.t].map(x => x ? `<figure><img src="${x.p.thumb}"><figcaption>${((x.p.b - x.p.a + 1) / x.src.fps).toFixed(1)} s</figcaption></figure>` : '<figure class="none">no tight clip</figure>').join('')}<button data-gfopen="${i}" class="primary">Open</button></div>`).join('') : '<i>Load the wide film to list its plays.</i>';
+  $('gfList').innerHTML = P.length ? P.map((q, i) => `<div class="gfrow${i === cur0 ? ' on' : ''}"><b>${i + 1}</b>${[q.w, q.t].map(x => x ? `<figure><img src="${x.p.thumb}"><figcaption>${(x.p.tb - x.p.ta).toFixed(1)} s</figcaption></figure>` : '<figure class="none">no tight clip</figure>').join('')}<button data-gfopen="${i}" class="primary">Open</button></div>`).join('') : '<i>Load the wide film to list its plays.</i>';
   $('gfOff').textContent = GF.off >= 0 ? `+${GF.off}` : GF.off; $('gfOffRow').style.display = GF.wide && (GF.tight || GF.pat !== 'sep') ? 'flex' : 'none'; $('gfOffTxt').textContent = GF.pat !== 'sep' ? 'clips skipped at the start — shift if the plays come out out of step (a scoreboard showing as wide, say).' : 'tight clips shifted from the wide ones — shift if a play is missing in one angle.'; $('gfTightL').style.display = GF.pat === 'sep' ? '' : 'none'; }
-async function gfExtract(x, label, base) { const v = x.src.v, fps = x.src.fps, out = []; const W = v.videoWidth, H = v.videoHeight; gfCanvas.width = W; gfCanvas.height = H;
-  for (let f = x.p.a; f <= x.p.b; f++) { await gfSeek(v, (f + 0.5) / fps); gfx.drawImage(v, 0, 0, W, H); const blob = await new Promise(r => gfCanvas.toBlob(r, 'image/jpeg', 0.9)); out.push({ t: (base + out.length) * 1000 / fps, blob, sg: smallGray(v), k: base + out.length });
-    if ((f - x.p.a) % 20 === 0) { toast(`${label}: pulling frames ${Math.round((f - x.p.a) / (x.p.b - x.p.a + 1) * 100)}%`); await new Promise(r => setTimeout(r, 0)); } }
-  return out; }
+async function gfExtract(x, label, base) { // play just this clip (from a little before to a little after) and keep every frame
+  const v = x.src.v, W = v.videoWidth, H = v.videoHeight, raw = [], pend = []; let rate = 0.5, frames = null;
+  for (let attempt = 0; attempt < 3 && !frames; attempt++) { raw.length = 0; pend.length = 0; const c = document.createElement('canvas'); c.width = W; c.height = H; const cx = c.getContext('2d');
+    await gfPlayThrough(v, Math.max(0, x.p.lo - 0.05), Math.min(v.duration, x.p.hi + 0.05), rate, (t, meta) => { cx.drawImage(v, 0, 0, W, H); const sg = smallGray(v), i = raw.length; raw.push({ t, sg, pf: meta.presentedFrames }); pend.push(createImageBitmap(c).then(b => raw[i].bmp = b)); },
+      t => toast(`${label}: pulling frames ${Math.round(Math.max(0, Math.min(1, (t - x.p.lo) / Math.max(0.1, x.p.hi - x.p.lo))) * 100)}%`));
+    await Promise.all(pend);
+    const d = []; for (let i = 1; i < raw.length; i++) d.push(raw[i].t - raw[i - 1].t); const med = d.slice().sort((p, q) => p - q)[d.length >> 1] || 1 / 30, gaps = d.filter(q => q > med * 1.5).length;
+    if (gaps && attempt < 2) { raw.forEach(r => r.bmp && r.bmp.close()); rate /= 2; continue; }
+    const rates = [23.976, 25, 29.97, 30, 50, 59.94, 60]; x.src.fps = rates.reduce((p, q) => Math.abs(1 / q - med) < Math.abs(1 / p - med) ? q : p);
+    // the exact first and last frame of the clip: the hard changes nearest the rough edges found while scanning
+    let a = 0, z = raw.length - 1; for (let i = 1; i < raw.length; i++) if (gfHard(raw[i - 1].sg, raw[i].sg) && raw[i].t <= x.p.ta + 1e-3) a = i;
+    for (let i = raw.length - 1; i > a; i--) if (gfHard(raw[i - 1].sg, raw[i].sg) && raw[i].t > x.p.tb + 1e-3) z = i - 1;
+    frames = []; for (let i = 0; i < raw.length; i++) { if (i < a || i > z) { raw[i].bmp.close(); continue; } }
+    for (let i = a; i <= z; i++) { c.width = W; c.height = H; cx.drawImage(raw[i].bmp, 0, 0); raw[i].bmp.close(); const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)); frames.push({ t: (base + frames.length) * 1000 / x.src.fps, blob, sg: raw[i].sg, k: base + frames.length }); }
+    if (gaps) toast(`${label}: ${gaps} frame${gaps > 1 ? 's' : ''} skipped even at slow speed — timing may be off by a frame there`); }
+  return frames || []; }
 async function gfOpen(i) { const P = gfPairs(), q = P[i]; if (!q || GF.busy) return; GF.busy = true; $('mGF').hidden = true;
-  try { stopPreview && stopPreview(); if (S.gf && SRC && SRC.frames) GF.saved[S.gf.i] = { S: JSON.stringify(S), keep: SRC.frames.map(f => f.k) }; const wf = await gfExtract(q.w, `Play ${i + 1} wide`, 0), tf = q.t ? await gfExtract(q.t, `Play ${i + 1} tight`, wf.length + 2) : [];
+  try { stopPreview && stopPreview(); if (S.gf && SRC && SRC.frames) GF.saved[S.gf.i] = { S: JSON.stringify(S), keep: SRC.frames.map(f => f.k) }; if (!q.w) return; const wf = await gfExtract(q.w, `Play ${i + 1} wide`, 0), tf = q.t ? await gfExtract(q.t, `Play ${i + 1} tight`, wf.length + 2) : [];
     const name = `${GF.wide.name} · play ${i + 1}`; if (!q.w) return; await loadClip(wf.concat(tf), name);
     S.cuts = tf.length ? [wf.length] : []; S.fps = q.w.src.fps; $('fps').value = S.fps; S.fpsSure = true; S.timeBy = 'frames'; $('timeBy').value = 'frames'; S.capInfo = null;
     S.gf = { i, n: P.length, wide: GF.wide.name, tight: GF.tight ? GF.tight.name : null };
