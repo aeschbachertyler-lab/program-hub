@@ -938,33 +938,42 @@ const gfC = document.createElement('canvas'), gfCx = gfC.getContext('2d', { will
 // and where the painted lines run: a sideline shot and an end-zone shot have their lines going different ways, even when the colours match
 function gfEdge(g) { const W = 64, H = 36, cw = 16, ch = 12, o = new Float32Array(4 * 3 * 8); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const gx = g[y * W + x + 1] - g[y * W + x - 1], gy = g[(y + 1) * W + x] - g[(y - 1) * W + x], m = Math.hypot(gx, gy); if (m < 4) continue; let a = Math.atan2(gy, gx); if (a < 0) a += Math.PI; const b = Math.min(7, Math.floor(a / Math.PI * 8)); o[((Math.floor(y / ch) * 4) + Math.floor(x / cw)) * 8 + b] += m; } return o; }
 function gfSim(p, q) { const c = similar(p.c, q.c); let d = 0, a = 0, b = 0; for (let i = 0; i < p.e.length; i++) { d += p.e[i] * q.e[i]; a += p.e[i] * p.e[i]; b += q.e[i] * q.e[i]; } const e = a && b ? d / Math.sqrt(a * b) : 1; return Math.min(c, e * 2 - 1); }
+const gfGreen = c => { let n = 0; for (let i = 0; i < c.length; i += 3) if (c[i + 1] > c[i] + 6 && c[i + 1] > c[i + 2] + 6) n++; return n / (c.length / 3); };
 function gfCol(src) { gfCx.drawImage(src, 0, 0, 32, 18); const d = gfCx.getImageData(0, 0, 32, 18).data, o = new Float32Array(32 * 18 * 3); for (let i = 0, j = 0; i < d.length; i += 4) { o[j++] = d[i]; o[j++] = d[i + 1]; o[j++] = d[i + 2]; } return o; }
 // find clip changes in a run of pictures: hard cuts (a sudden jump compared with the pictures on either side) and dissolves (half-second fades:
 // the pictures before and after are each steady, but look nothing alike across the fade)
-function gfFindCuts(P, spacing) { const n = P.length, sim = (i, j) => (i < 0 || j >= n || i >= n || j < 0) ? 1 : gfSim(P[i], P[j]), cuts = [];
-  for (let k = 1; k < n; k++) { if (gfDark(P[k - 1].g) !== gfDark(P[k].g)) { cuts.push({ k, kind: 'hard', s: 0 }); continue; } if (gfDark(P[k].g)) continue;
-    const s0 = sim(k - 1, k); if (s0 >= 0.85) continue; const around = Math.min(sim(k - 2, k - 1), sim(k, k + 1)); if (around - s0 > 0.25 || s0 < 0.1) cuts.push({ k, kind: 'hard', s: s0 }); }
-  const w = Math.max(2, Math.round(0.35 / Math.max(0.02, spacing))), fade = [];
-  for (let k = w; k + w < n; k++) { if (cuts.some(c => Math.abs(c.k - k) <= 2 * w)) continue; const D = sim(k - w, k + w); if (D > 0.45) continue;
-    if (sim(k - 2 * w, k - w) < 0.6 || sim(k + w, k + 2 * w) < 0.6) continue; // a camera move changes steadily on both sides too
-    let best = k, bd = 1; for (let j = k - w + 1; j <= k + w; j++) { const d = Math.abs(sim(k - w, j) - sim(j, k + w)); if (d < bd) { bd = d; best = j; } } // the middle of the fade
-    if (fade.length && best - fade[fade.length - 1].k <= 2 * w) { if (D < fade[fade.length - 1].s) fade[fade.length - 1] = { k: best, kind: 'fade', s: D }; continue; } fade.push({ k: best, kind: 'fade', s: D }); }
-  return cuts.concat(fade).sort((p, q) => p.k - q.k); }
+function gfFindCuts(P, spacing, want) { const n = P.length, sim = (i, j) => (i < 0 || j >= n || i >= n || j < 0) ? 1 : gfSim(P[i], P[j]), cand = [];
+  // every possible change gets a strength: how much more the picture jumped here than just before and after it
+  for (let k = 1; k < n; k++) { if (gfDark(P[k - 1].g) !== gfDark(P[k].g)) { cand.push({ k, kind: 'hard', s: 0, st: 2 }); continue; } if (gfDark(P[k].g)) continue;
+    const s0 = sim(k - 1, k); if (s0 >= 0.85) continue; const around = Math.min(sim(k - 2, k - 1), sim(k, k + 1)), st = around - s0 + Math.abs(P[k].gr - P[k - 1].gr); if (st > 0.15) cand.push({ k, kind: 'hard', s: s0, st }); }
+  const w = Math.max(2, Math.round(0.35 / Math.max(0.02, spacing)));
+  const hardN = cand.length; for (let k = w; k + w < n; k++) { if (cand.some((c, ci) => ci < hardN && c.st >= 0.4 && Math.abs(c.k - k) <= 2 * w)) continue; const D = sim(k - w, k + w), steady = Math.min(sim(k - 2 * w, k - w), sim(k + w, k + 2 * w)); if (D > 0.45 || steady < 0.6) continue;
+    let best = k, bd = 1; for (let j = k - w + 1; j <= k + w; j++) { const d = Math.abs(sim(k - w, j) - sim(j, k + w)); if (d < bd) { bd = d; best = j; } }
+    const st = steady - D, last = cand[cand.length - 1]; if (last && last.kind === 'fade' && best - last.k <= 2 * w) { if (st > last.st) cand[cand.length - 1] = { k: best, kind: 'fade', s: D, st }; continue; } cand.push({ k: best, kind: 'fade', s: D, st }); }
+  cand.sort((p, q) => p.k - q.k); for (let i = cand.length - 1; i > 0; i--) if (cand[i].k - cand[i - 1].k <= w && cand[i].kind !== cand[i - 1].kind) cand.splice(cand[i].st > cand[i - 1].st ? i - 1 : i, 1);
+  // real clip changes are the strong ones: with a play count, keep that many changes; otherwise split strong from weak where the gap is clearest
+  let keep; const sts = cand.map(c => c.st).sort((p, q) => q - p);
+  if (want && want < cand.length) { const th = sts[want - 1]; keep = cand.filter(c => c.st >= th); }
+  else keep = cand.filter(c => c.st >= (c.kind === 'fade' ? 0.15 : 0.4));
+
+  return keep; }
 async function gfSplit(v, label) {
-  const g00 = smallGray(v), smp = [{ t: 0, g: g00, c: gfCol(v), e: gfEdge(g00) }], strip = []; let rate = 8; const t0 = performance.now(), thumb = t => { const c = document.createElement('canvas'); c.width = 128; c.height = Math.round(128 * v.videoHeight / v.videoWidth); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); strip.push({ t, img: c.toDataURL('image/jpeg', 0.6) }); };
+  const g00 = smallGray(v), c00 = gfCol(v), smp = [{ t: 0, g: g00, c: c00, e: gfEdge(g00), gr: gfGreen(c00) }], strip = []; let rate = 8; const t0 = performance.now(), thumb = t => { const c = document.createElement('canvas'); c.width = 128; c.height = Math.round(128 * v.videoHeight / v.videoWidth); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); strip.push({ t, img: c.toDataURL('image/jpeg', 0.6) }); };
   thumb(0);
-  await gfPlayThrough(v, 0, v.duration, rate, t => { const g1 = smallGray(v); smp.push({ t, g: g1, c: gfCol(v), e: gfEdge(g1) }); if (t - strip[strip.length - 1].t >= 1) thumb(t);
+  await gfPlayThrough(v, 0, v.duration, rate, t => { const g1 = smallGray(v), c1 = gfCol(v); smp.push({ t, g: g1, c: c1, e: gfEdge(g1), gr: gfGreen(c1) }); if (t - strip[strip.length - 1].t >= 1) thumb(t);
       // too few pictures getting through (a big file the computer can't decode that fast): slow down so no clip change slips between two looks
       const n = smp.length; if (n > 40 && n % 20 === 0 && v.playbackRate > 2) { const sp = (smp[n - 1].t - smp[n - 21].t) / 20; if (sp > 0.3) v.playbackRate = Math.max(2, v.playbackRate / 2); } },
     t => { const el = (performance.now() - t0) / 1000, fr = t / v.duration; $('gfStatus').textContent = `${label}: reading the film… ${Math.round(fr * 100)}%${fr > 0.03 ? ` — about ${Math.max(1, Math.round(el / fr * (1 - fr) / 60))} min left` : ''}`; });
   const ds = []; for (let i = 1; i < smp.length; i++) ds.push(smp[i].t - smp[i - 1].t); const spacing = ds.sort((p, q) => p - q)[ds.length >> 1] || 0.2;
-  const cuts = gfFindCuts(smp, spacing), clips = [], sim = (i, j) => gfSim(smp[i], smp[j]);
+  const want = +($('gfN').value || 0), per = GF.pat === 'SWT' ? 3 : GF.pat === 'W' ? 1 : 2, cuts = gfFindCuts(smp, spacing, want ? want * per - 1 : 0), clips = [], sim = (i, j) => gfSim(smp[i], smp[j]);
   const B = [{ k: 0, kind: 'hard', s: 0 }, ...cuts, { k: smp.length, kind: 'hard', s: 0 }];
   for (let i = 0; i < B.length - 1; i++) { const c0 = B[i], c1 = B[i + 1], i0 = c0.k, i1 = c1.k - 1; if (i1 < i0) continue; const mid = (i0 + i1 + 1) >> 1; if (gfDark(smp[mid].g)) continue;
     const ta = smp[i0].t, tb = c1.k < smp.length ? (c1.kind === 'fade' ? smp[c1.k].t - 0.02 : smp[i1].t) : smp[i1].t, lo = c0.kind === 'fade' || i0 === 0 ? ta : smp[i0 - 1].t, hi = c1.k >= smp.length ? v.duration : c1.kind === 'fade' ? tb : smp[c1.k].t;
     let st = 0, m = 0; for (let k = i0 + 1; k <= i1; k++) { st += sim(k - 1, k); m++; }
     const th = strip.filter(q => q.t <= ta + 1.2).pop() || strip[0];
-    clips.push({ ta, tb, lo, hi, thumb: th.img, sg: smp[mid].c, ft: smp[mid], cutSim: c0.s, cutKind: c0.kind, still: m >= 2 && st / m > 0.97, short: tb - ta < 0.8 }); }
+    const grs = smp.slice(i0, i1 + 1).map(q => q.gr).sort((p, q) => p - q);
+    clips.push({ ta, tb, lo, hi, thumb: th.img, sg: smp[mid].c, ft: smp[mid], gr: grs[grs.length >> 1], cutSim: c0.s, cutKind: c0.kind, still: m >= 2 && st / m > 0.97, short: tb - ta < 0.8 }); }
+  GF.report = { file: label, spacing, n: smp.length, samples: smp.map(q => [+q.t.toFixed(3), +q.gr.toFixed(3), Array.from(q.c.filter((_, i) => { const px = (i / 3) | 0, x = px % 32, y = (px / 32) | 0; return x % 4 === 1 && y % 4 === 1; }), v => Math.round(v))]), strip: strip.filter((_, i) => i % 3 === 0) };
   return { clips, strip, spacing, n: smp.length }; }
 const gfMerge = list => list.length === 1 ? list[0] : { ta: list[0].ta, tb: list[list.length - 1].tb, lo: list[0].lo, hi: list[list.length - 1].hi, thumb: list[0].thumb, sg: list[0].sg, cutSim: list[0].cutSim, still: false, role: list[0].role };
 // a role for every clip: S = scoreboard, W = wide, T = tight, X = skip. You can change any of them in the clip list.
@@ -972,8 +981,10 @@ function gfAutoRoles(F) { const C = F.clips; if (!C.length) return; const pat = 
   if (pat === 'W') { C.forEach(c => { if (!c.manual) c.role = c.short ? 'X' : 'W'; }); return; }
   if (pat === 'WT') { let k = 0; C.forEach(c => { if (c.manual) { if (c.role === 'W') k = 1; else if (c.role === 'T') k = 0; return; } if (c.short) { c.role = 'X'; return; } c.role = k % 2 ? 'T' : 'W'; k++; }); return; }
   // scoreboard first: the shots of the scoreboard all look alike, so anything that looks like the first clip starts a play
-  const sb = C.find(c => c.manual && c.role === 'S') || C[0], isSB = c => c === sb || (c.ft && sb.ft ? gfSim(c.ft, sb.ft) : similar(c.sg, sb.sg)) > (c.still ? 0.6 : 0.75);
-  let g = []; const groups = [g]; C.forEach(c => { const r = c.manual ? c.role : (isSB(c) ? 'S' : null); if (r === 'S') { c.role = 'S'; g = []; groups.push(g); return; } g.push(c); });
+  // the scoreboard is a still picture (letters, clock) and every one looks alike: the first still clip — or one you mark — sets the look
+  const stills = C.filter(c => c.still && !c.short), sb = C.find(c => c.manual && c.role === 'S') || stills[0] || C[0], simSB = c => c.ft && sb.ft ? gfSim(c.ft, sb.ft) : similar(c.sg, sb.sg);
+  const isSB = c => c === sb || (c.still ? simSB(c) > 0.6 : simSB(c) > 0.85);
+  let g = []; const groups = [g]; C.forEach((c, i) => { if (!c.manual && c.short && i) { c.role = C[i - 1].role === 'S' ? 'S' : null; if (c.role === 'S') return; } const r = c.manual ? c.role : (isSB(c) ? 'S' : null); if (r === 'S') { c.role = 'S'; g = []; groups.push(g); return; } g.push(c); });
   for (const g0 of groups) { const x = g0.filter(c => !(c.manual && c.role === 'X')), free = x.filter(c => !c.manual); if (!x.length) continue; if (pat === 'SW') { free.forEach(c => c.role = 'W'); continue; }
     if (x.some(c => c.manual)) { let seenT = false; x.forEach(c => { if (c.manual) { if (c.role === 'T') seenT = true; return; } c.role = seenT ? 'T' : 'W'; }); continue; }
     if (x.length === 1) { x[0].role = 'W'; continue; } let bi = 1; for (let i = 2; i < x.length; i++) if (x[i].cutSim < x[bi].cutSim) bi = i; x.forEach((c, i) => c.role = i < bi ? 'W' : 'T'); } }
@@ -994,7 +1005,7 @@ function gfPairs() { // the play list, built from each clip's role (one file), o
   const TP = GF.tight ? merged(GF.tight) : []; return merged(W).map((p, i) => { const tp = TP[i + GF.off]; return { w: { src: W, p }, t: tp ? { src: GF.tight, p: tp } : null }; }); }
 function gfDraw() { const P = gfPairs(), cur0 = S.gf && S.gf.i;
   $('gfList').innerHTML = P.length ? P.map((q, i) => `<div class="gfrow${i === cur0 ? ' on' : ''}"><b>${i + 1}</b>${[q.w, q.t].map(x => x ? `<figure><img src="${x.p.thumb}"><figcaption>${(x.p.tb - x.p.ta).toFixed(1)} s</figcaption></figure>` : '<figure class="none">no tight clip</figure>').join('')}<button data-gfopen="${i}" class="primary">Open</button></div>`).join('') : '<i>Load the wide film to list its plays.</i>';
-  $('gfOff').textContent = GF.off >= 0 ? `+${GF.off}` : GF.off; $('gfOffRow').style.display = GF.wide && (GF.tight || GF.pat !== 'sep') ? 'flex' : 'none'; $('gfOffTxt').textContent = GF.pat !== 'sep' ? 'clips skipped at the start — shift if the plays come out out of step (a scoreboard showing as wide, say).' : 'tight clips shifted from the wide ones — shift if a play is missing in one angle.'; $('gfTightL').style.display = GF.pat === 'sep' ? '' : 'none'; $('gfEdit').style.display = GF.wide && GF.pat !== 'sep' ? '' : 'none'; $('gfList').hidden = !$('gfClips').hidden; gfDrawClips(); }
+  $('gfOff').textContent = GF.off >= 0 ? `+${GF.off}` : GF.off; $('gfOffRow').style.display = GF.wide && (GF.tight || GF.pat !== 'sep') ? 'flex' : 'none'; $('gfOffTxt').textContent = GF.pat !== 'sep' ? 'clips skipped at the start — shift if the plays come out out of step (a scoreboard showing as wide, say).' : 'tight clips shifted from the wide ones — shift if a play is missing in one angle.'; $('gfTightL').style.display = GF.pat === 'sep' ? '' : 'none'; $('gfEdit').style.display = GF.wide && GF.pat !== 'sep' ? '' : 'none'; $('gfRep').style.display = GF.report ? '' : 'none'; $('gfList').hidden = !$('gfClips').hidden; gfDrawClips(); }
 const ROLE = { S: 'Scoreboard', W: 'Wide', T: 'Tight', X: 'Skip' }, mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function gfDrawClips() { const F = GF.wide, box = $('gfClips'); if (!F || GF.pat === 'sep' || box.hidden) { if (F && GF.pat !== 'sep') $('gfEdit').textContent = `Check the clips (${F.clips.length})`; return; } $('gfEdit').textContent = 'Back to plays';
   box.innerHTML = F.clips.map((c, i) => `<div class="gfclip r${c.role || 'X'}"><img src="${c.thumb}"><div><b>${mmss(c.ta)}</b> · ${(c.tb - c.ta).toFixed(1)} s${c.cutKind === 'fade' ? ' · fades in' : ''}</div><select data-gfrole="${i}">${Object.entries(ROLE).map(([k, n]) => `<option value="${k}"${c.role === k ? ' selected' : ''}>${n}</option>`).join('')}</select>${i ? `<button data-gfjoin="${i}" title="This isn't a new clip — join it to the one above">Join ↑</button>` : ''}<button data-gfsplit="${i}" title="A clip change was missed inside this one">Split…</button></div>${GF.splitAt === i ? `<div class="gfstrip">${F.strip.filter(q => q.t > c.ta + 0.3 && q.t < c.tb - 0.3).map(q => `<figure data-gfcut="${q.t}"><img src="${q.img}"><figcaption>${mmss(q.t)}</figcaption></figure>`).join('') || '<i>Too short to split.</i>'}<div style="font-size:12px;color:#555;width:100%">Click the first picture of the new clip.</div></div>` : ''}`).join(''); }
@@ -1033,6 +1044,8 @@ $('gfWide').onchange = e => { const f = e.target.files[0]; e.target.value = ''; 
 $('gfTight').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) gfLoad('tight', f); };
 $('gfPat').onchange = () => { GF.pat = $('gfPat').value; GF.off = 0; GF.saved = {}; if (GF.wide) { GF.wide.clips.forEach(c => { delete c.manual; }); gfAutoRoles(GF.wide); } gfDraw(); };
 $('gfMinus').onclick = () => { if (GF.pat !== 'sep' && GF.off <= 0) return; GF.off--; GF.saved = {}; gfDraw(); }; $('gfPlus').onclick = () => { GF.off++; GF.saved = {}; gfDraw(); };
+$('gfRep').onclick = () => { if (!GF.report) return; const F = GF.wide, rep = { ...GF.report, pattern: GF.pat, clips: F ? F.clips.map(c => ({ ta: +c.ta.toFixed(2), tb: +c.tb.toFixed(2), role: c.role, kind: c.cutKind, gr: +(c.gr || 0).toFixed(3), cutSim: +(c.cutSim || 0).toFixed(3) })) : [] };
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(rep)], { type: 'application/json' })); a.download = `Film report ${(GF.report.file || 'film').replace(/\.[^.]+$/, '')}.json`; a.click(); };
 $('gfEdit').onclick = () => { $('gfClips').hidden = !$('gfClips').hidden; GF.splitAt = null; gfDraw(); };
 $('gfClips').onchange = e => { const sel = e.target.closest('[data-gfrole]'); if (!sel) return; const c = GF.wide.clips[+sel.dataset.gfrole]; c.role = sel.value; c.manual = true; gfAutoRoles(GF.wide); GF.saved = {}; gfDraw(); };
 $('gfClips').onclick = e => { const F = GF.wide; if (!F) return; const j = e.target.closest('[data-gfjoin]'), sp = e.target.closest('[data-gfsplit]'), cut = e.target.closest('[data-gfcut]');
