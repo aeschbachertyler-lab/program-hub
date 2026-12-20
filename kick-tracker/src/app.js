@@ -1020,41 +1020,64 @@ function gfPairs() { // the play list, built from each clip's role (one file), o
       if (!cur) cur = { w: [], t: [] }; if (r === 'W') { if (cur.t.length || (cur.w.length && GF.pat !== 'SWT' && GF.pat !== 'SW')) { flush(); cur = { w: [], t: [] }; } cur.w.push(c); } else if (r === 'T') { if (!cur.w.length) continue; cur.t.push(c); } }
     flush(); return out.slice(Math.max(0, GF.off)); }
   const merged = F => { const out = []; for (const q of F.clips) { if (q.short && out.length) out[out.length - 1] = gfMerge([out[out.length - 1], q]); else out.push(q); } return out.filter(q => !q.short); };
-  const TP = GF.tight ? merged(GF.tight) : []; return merged(W).map((p, i) => { const tp = TP[i + GF.off]; return { w: { src: W, p }, t: tp ? { src: GF.tight, p: tp } : null }; }); }
-function gfDraw() { const P = gfPairs(), cur0 = S.gf && S.gf.i;
-  $('gfList').innerHTML = P.length ? P.map((q, i) => `<div class="gfrow${i === cur0 ? ' on' : ''}"><b>${i + 1}</b>${[q.w, q.t].map(x => x ? `<figure><img src="${x.p.thumb}"><figcaption>${(x.p.tb - x.p.ta).toFixed(1)} s</figcaption></figure>` : '<figure class="none">no tight clip</figure>').join('')}<button data-gfopen="${i}" class="primary">Open</button></div>`).join('') : '<i>Load the wide film to list its plays.</i>';
+  const TP = GF.tight ? merged(GF.tight) : []; return merged(W).map((p, i) => { const tp = TP[i + GF.off]; return { w: { src: W, p }, t: tp ? { src: GF.tight, p: tp } : null }; }).filter(q => !(GF.removed && GF.removed.has(gfKey(q)))); }
+function gfDraw() { const P = gfPairs(), cur0 = S.gf ? P.findIndex(q => gfKey(q) === S.gf.key) : -1;
+  $('gfList').innerHTML = P.length ? P.map((q, i) => `<div class="gfrow${i === cur0 ? ' on' : ''}"><b>${i + 1}</b>${[q.w, q.t].map(x => x ? `<figure><img src="${x.p.thumb}"><figcaption>${(x.p.tb - x.p.ta).toFixed(1)} s</figcaption></figure>` : '<figure class="none">no tight clip</figure>').join('')}<button data-gfopen="${i}" class="primary">Open</button><button data-gfdel="${i}" title="Take this play off the list (their kick, a penalty…). Check the clips brings it back.">Remove</button></div>`).join('') : '<i>Load the wide film to list its plays.</i>';
   $('gfOff').textContent = GF.off >= 0 ? `+${GF.off}` : GF.off; $('gfOffRow').style.display = GF.wide && (GF.tight || GF.pat !== 'sep') ? 'flex' : 'none'; $('gfOffTxt').textContent = GF.pat !== 'sep' ? 'clips skipped at the start — shift if the plays come out out of step (a scoreboard showing as wide, say).' : 'tight clips shifted from the wide ones — shift if a play is missing in one angle.'; $('gfTightL').style.display = GF.pat === 'sep' ? '' : 'none'; $('gfEdit').style.display = GF.wide && GF.pat !== 'sep' ? '' : 'none'; $('gfRep').style.display = GF.report ? '' : 'none'; $('gfList').hidden = !$('gfClips').hidden; gfDrawClips(); }
 const ROLE = { S: 'Scoreboard', W: 'Wide', T: 'Tight', X: 'Skip' }, mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function gfDrawClips() { const F = GF.wide, box = $('gfClips'); if (!F || GF.pat === 'sep' || box.hidden) { if (F && GF.pat !== 'sep') $('gfEdit').textContent = `Check the clips (${F.clips.length})`; return; } $('gfEdit').textContent = 'Back to plays';
   box.innerHTML = F.clips.map((c, i) => `<div class="gfclip r${c.role || 'X'}"><img src="${c.thumb}"><div><b>${mmss(c.ta)}</b> · ${(c.tb - c.ta).toFixed(1)} s${c.cutKind === 'fade' ? ' · fades in' : ''}</div><select data-gfrole="${i}">${Object.entries(ROLE).map(([k, n]) => `<option value="${k}"${c.role === k ? ' selected' : ''}>${n}</option>`).join('')}</select>${i ? `<button data-gfjoin="${i}" title="This isn't a new clip — join it to the one above">Join ↑</button>` : ''}<button data-gfsplit="${i}" title="A clip change was missed inside this one">Split…</button></div>${GF.splitAt === i ? `<div class="gfstrip">${F.strip.filter(q => q.t > c.ta + 0.3 && q.t < c.tb - 0.3).map(q => `<figure data-gfcut="${q.t}"><img src="${q.img}"><figcaption>${mmss(q.t)}</figcaption></figure>`).join('') || '<i>Too short to split.</i>'}<div style="font-size:12px;color:#555;width:100%">Click the first picture of the new clip.</div></div>` : ''}`).join(''); }
 
-async function gfExtract(x, label, base) { // play just this clip (from a little before to a little after) and keep every frame
-  const v = x.src.v, W = v.videoWidth, H = v.videoHeight, raw = [], pend = []; let rate = 0.5, frames = null;
-  for (let attempt = 0; attempt < 3 && !frames; attempt++) { raw.length = 0; pend.length = 0; const c = document.createElement('canvas'); c.width = W; c.height = H; const cx = c.getContext('2d');
-    await gfPlayThrough(v, Math.max(0, x.p.lo - 0.05), Math.min(v.duration, x.p.hi + 0.05), rate, (t, meta) => { cx.drawImage(v, 0, 0, W, H); const sg = smallGray(v), i = raw.length; raw.push({ t, sg, c: gfCol(v), e: gfEdge(sg), pf: meta.presentedFrames }); pend.push(createImageBitmap(c).then(b => raw[i].bmp = b)); },
-      t => toast(`${label}: pulling frames ${Math.round(Math.max(0, Math.min(1, (t - x.p.lo) / Math.max(0.1, x.p.hi - x.p.lo))) * 100)}%`));
-    await Promise.all(pend);
-    const d = []; for (let i = 1; i < raw.length; i++) d.push(raw[i].t - raw[i - 1].t); const med = d.slice().sort((p, q) => p - q)[d.length >> 1] || 1 / 30, gaps = d.filter(q => q > med * 1.5).length;
-    if (gaps && attempt < 2) { raw.forEach(r => r.bmp && r.bmp.close()); rate /= 2; continue; }
+// turning frames into pictures is the slow part, so it happens in background workers, several at once, while the clip plays
+const ENC = { pool: null, next: 0, id: 0, wait: new Map() };
+function encPool() { if (ENC.pool !== null) return ENC.pool; ENC.pool = [];
+  try { if (typeof OffscreenCanvas === 'undefined') return ENC.pool; const src = "let c,x;onmessage=async e=>{const{id,b}=e.data;try{if(!c||c.width!==b.width||c.height!==b.height){c=new OffscreenCanvas(b.width,b.height);x=c.getContext('2d');}x.drawImage(b,0,0);b.close();const blob=await c.convertToBlob({type:'image/jpeg',quality:0.9});postMessage({id,blob});}catch(err){postMessage({id,err:String(err)});}}";
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+    for (let i = 0; i < n; i++) { const w = new Worker(url); w.onmessage = e => { const r = ENC.wait.get(e.data.id); ENC.wait.delete(e.data.id); if (r) e.data.blob ? r.res(e.data.blob) : r.rej(new Error(e.data.err)); }; ENC.pool.push(w); } } catch (e) { ENC.pool = []; }
+  return ENC.pool; }
+async function encFrame(bmp) { const pool = encPool(); if (pool.length) { const id = ++ENC.id; return new Promise((res, rej) => { ENC.wait.set(id, { res, rej }); pool[ENC.next++ % pool.length].postMessage({ id, b: bmp }, [bmp]); }); }
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0); bmp.close(); return new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)); }
+async function gfExtract(x, label, base, v = x.src.v, quiet = false) { // play just this clip (from a little before to a little after) and keep every frame
+  const raw = []; let rate = 1, frames = null;
+  // the film's true frame spacing, measured once per file by playing a moment very slowly (at full speed a busy computer can drop every other frame evenly, which looks like half the frame rate)
+  if (!x.src.dt) { const ts = []; await gfPlayThrough(v, Math.max(0, x.p.ta + 0.2), Math.min(v.duration, x.p.ta + 0.6), 0.25, t => ts.push(t)); const d0 = []; for (let i = 1; i < ts.length; i++) d0.push(ts[i] - ts[i - 1]); d0.sort((p, q) => p - q); x.src.dt = d0[Math.floor(d0.length * 0.25)] || 1 / 30; }
+  for (let attempt = 0; attempt < 4 && !frames; attempt++) { raw.length = 0;
+    await gfPlayThrough(v, Math.max(0, x.p.lo - 0.05), Math.min(v.duration, x.p.hi + 0.05), rate, (t, meta) => { const sg = smallGray(v); const r = { t, sg, c: gfCol(v), e: gfEdge(sg) }; r.blob = createImageBitmap(v).then(encFrame); raw.push(r); },
+      t => { if (!quiet) toast(`${label}: pulling frames ${Math.round(Math.max(0, Math.min(1, (t - x.p.lo) / Math.max(0.1, x.p.hi - x.p.lo))) * 100)}%`); });
+    const d = []; for (let i = 1; i < raw.length; i++) d.push(raw[i].t - raw[i - 1].t); const med = x.src.dt, gaps = d.filter(q => q > med * 1.5).length;
+    if (gaps && attempt < 3) { await Promise.allSettled(raw.map(r => r.blob)); rate /= 2; continue; } // a frame slipped by: go again, slower
     const rates = [23.976, 25, 29.97, 30, 50, 59.94, 60]; x.src.fps = rates.reduce((p, q) => Math.abs(1 / q - med) < Math.abs(1 / p - med) ? q : p);
     // the exact first and last frame of the clip: the hard changes nearest the rough edges found while scanning
     // frame to frame a clip barely changes, so even a cut between two similar-looking field shots stands out against its neighbours
     const fs = raw.map((r, i) => i ? gfSim(raw[i - 1], r) : 1), hardF = i => gfDark(raw[i - 1].sg) !== gfDark(raw[i].sg) || fs[i] < 0.5 || (fs[i] < 0.92 && (i < 2 || fs[i - 1] > fs[i] + 0.12) && (i + 1 >= fs.length || fs[i + 1] > fs[i] + 0.12));
     let a = 0, z = raw.length - 1; for (let i = 1; i < raw.length; i++) if (hardF(i) && raw[i].t <= x.p.ta + 1e-3) a = i;
     for (let i = raw.length - 1; i > a; i--) if (hardF(i) && raw[i].t > x.p.tb + 1e-3) z = i - 1;
-    frames = []; for (let i = 0; i < raw.length; i++) { if (i < a || i > z) { raw[i].bmp.close(); continue; } }
-    for (let i = a; i <= z; i++) { c.width = W; c.height = H; cx.drawImage(raw[i].bmp, 0, 0); raw[i].bmp.close(); const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)); frames.push({ t: (base + frames.length) * 1000 / x.src.fps, blob, sg: raw[i].sg, k: base + frames.length }); }
-    if (gaps) toast(`${label}: ${gaps} frame${gaps > 1 ? 's' : ''} skipped even at slow speed — timing may be off by a frame there`); }
+    if (!quiet) toast(`${label}: finishing pictures…`);
+    const blobs = await Promise.all(raw.slice(a, z + 1).map(r => r.blob)); raw.forEach((r, i) => { if (i < a || i > z) r.blob.catch(() => {}); });
+    frames = blobs.map((blob, j) => ({ t: (base + j) * 1000 / x.src.fps, blob, sg: raw[a + j].sg, k: base + j }));
+    if (gaps && !quiet) toast(`${label}: ${gaps} frame${gaps > 1 ? 's' : ''} skipped even at slow speed — timing may be off by a frame there`); }
   return frames || []; }
+// plays you've opened stay ready for the session, and the next one is prepared in the background while you work
+GF.cache = new Map(); GF.pre = Promise.resolve();
+function gfPrepVideo(src) { if (!src.vp) { src.vp = document.createElement('video'); src.vp.muted = true; src.vp.preload = 'auto'; src.vp.playsInline = true; src.vp.src = src.v.src; } return src.vp; }
+const gfKey = q => q && q.w ? q.w.p.ta.toFixed(2) : '';
+function gfFetch(i, bg) { const q = gfPairs()[i]; if (!q || !q.w) return null; const key = gfKey(q); if (GF.cache.has(key)) return GF.cache.get(key);
+  const job = async () => { const vw_ = bg ? gfPrepVideo(q.w.src) : q.w.src.v; if (bg && vw_.readyState < 2) await new Promise(r => { vw_.onloadeddata = r; setTimeout(r, 4000); });
+    const wf = await gfExtract(q.w, `Play ${i + 1} wide`, 0, vw_, bg), tv = q.t ? (bg ? gfPrepVideo(q.t.src) : q.t.src.v) : null; if (tv && bg && tv.readyState < 2) await new Promise(r => { tv.onloadeddata = r; setTimeout(r, 4000); });
+    const tf = q.t ? await gfExtract(q.t, `Play ${i + 1} tight`, wf.length + 2, tv, bg) : []; return { wf, tf, fps: q.w.src.fps }; };
+  const pr = bg ? (GF.pre = GF.pre.then(job, job)) : job(); pr.catch(() => GF.cache.delete(key)); GF.cache.set(key, pr);
+  // keep only a few plays in memory: this one, the one before and the next
+  const P = gfPairs(), keepK = new Set([i - 1, i, i + 1].map(j => gfKey(P[j]))); for (const k of [...GF.cache.keys()]) if (!keepK.has(k) && GF.cache.size > 3) GF.cache.delete(k);
+  return pr; }
 async function gfOpen(i) { const P = gfPairs(), q = P[i]; if (!q || GF.busy) return; GF.busy = true; $('mGF').hidden = true;
-  try { stopPreview && stopPreview(); if (S.gf && SRC && SRC.frames) GF.saved[S.gf.i] = { S: JSON.stringify(S), keep: SRC.frames.map(f => f.k) }; if (!q.w) return; const wf = await gfExtract(q.w, `Play ${i + 1} wide`, 0), tf = q.t ? await gfExtract(q.t, `Play ${i + 1} tight`, wf.length + 2) : [];
+  try { stopPreview && stopPreview(); if (S.gf && SRC && SRC.frames && S.gf.key) GF.saved[S.gf.key] = { S: JSON.stringify(S), keep: SRC.frames.map(f => f.k) }; if (!q.w) return; const key = gfKey(q), ready = GF.cache.has(key); if (ready) toast(`Play ${i + 1}: opening…`); const got = await gfFetch(i, false); if (!got) return; const wf = got.wf, tf = got.tf; q.w.src.fps = got.fps || q.w.src.fps;
     const name = `${GF.wide.name} · play ${i + 1}`; if (!q.w) return; await loadClip(wf.concat(tf), name);
     S.cuts = tf.length ? [wf.length] : []; S.fps = q.w.src.fps; $('fps').value = S.fps; S.fpsSure = true; S.timeBy = 'frames'; $('timeBy').value = 'frames'; S.capInfo = null;
-    S.gf = { i, n: P.length, wide: GF.wide.name, tight: GF.tight ? GF.tight.name : null };
-    const sv = GF.saved[i]; if (sv) { const keep = new Set(sv.keep); SRC.frames = SRC.frames.filter(f => keep.has(f.k)); total = SRC.frames.length; S = JSON.parse(sv.S); trimHist = []; bmpCache.forEach(x => x.close()); bmpCache.clear(); for (const k in camCache) delete camCache[k]; await seek(0); }
-    bindAll(); render(); if (sv) { toast(`Play ${i + 1} of ${P.length}: back where you left it.`); return; }
+    S.gf = { i, key, n: P.length, wide: GF.wide.name, tight: GF.tight ? GF.tight.name : null };
+    const sv = GF.saved[key]; if (sv) { const keep = new Set(sv.keep); SRC.frames = SRC.frames.filter(f => keep.has(f.k)); total = SRC.frames.length; S = JSON.parse(sv.S); trimHist = []; bmpCache.forEach(x => x.close()); bmpCache.clear(); for (const k in camCache) delete camCache[k]; await seek(0); }
+    bindAll(); render(); if (sv) { toast(`Play ${i + 1} of ${P.length}: back where you left it.`); return; } if (ready) { toast(`Play ${i + 1} of ${P.length}: ready.`); return; }
     toast(`Play ${i + 1} of ${P.length}: ${wf.length} wide frames${tf.length ? ` + ${tf.length} tight` : ''}, every frame at ${S.fps} fps — exact timing. Trim each angle with Start here [ / End here ] inside that angle.`);
-  } finally { GF.busy = false; } }
+  } finally { GF.busy = false; if (S.gf && S.gf.i === i && i + 1 < P.length) setTimeout(() => gfFetch(i + 1, true), 300); } }
 
 $('gfBtn').onclick = () => { $('mGF').hidden = false; gfDraw(); };
 $('gfClose').onclick = () => $('mGF').hidden = true;
@@ -1071,8 +1094,11 @@ $('gfClips').onclick = e => { const F = GF.wide; if (!F) return; const j = e.tar
   if (sp) { const i = +sp.dataset.gfsplit; GF.splitAt = GF.splitAt === i ? null : i; gfDraw(); return; }
   if (cut && GF.splitAt != null) { const i = GF.splitAt, c = F.clips[i], t = +cut.dataset.gfcut, th = F.strip.find(q => q.t === t);
     const a = { ...c, tb: t - 1, hi: t, short: false }, b = { ...c, ta: t, lo: t - 1, thumb: th ? th.img : c.thumb, cutSim: 0, cutKind: 'hard', manual: false, short: false }; delete b.role; F.clips.splice(i, 1, a, b); GF.splitAt = null; gfAutoRoles(F); GF.saved = {}; gfDraw(); } };
-$('gfList').onclick = e => { const b = e.target.closest('[data-gfopen]'); if (b) gfOpen(+b.dataset.gfopen); };
-$('gfPrev').onclick = () => { if (S.gf && GF.wide) gfOpen(S.gf.i - 1); else $('gfBtn').click(); }; $('gfNext').onclick = () => { if (S.gf && GF.wide) gfOpen(S.gf.i + 1); else $('gfBtn').click(); };
+function gfRemove(i) { const q = gfPairs()[i]; if (!q) return; if (GF.pat !== 'sep') { [q.w, q.t].forEach(x => { if (!x) return; GF.wide.clips.forEach(c => { if (c.ta >= x.p.ta - 1e-3 && c.tb <= x.p.tb + 1e-3) { c.role = 'X'; c.manual = true; } }); }); }
+  else { GF.removed = GF.removed || new Set(); GF.removed.add(gfKey(q)); } GF.cache.delete(gfKey(q)); gfDraw(); toast(`Play ${i + 1} removed from the list.`); }
+$('gfList').onclick = e => { const del = e.target.closest('[data-gfdel]'); if (del) { gfRemove(+del.dataset.gfdel); return; } const b = e.target.closest('[data-gfopen]'); if (b) gfOpen(+b.dataset.gfopen); };
+const gfCurIdx = () => { const P = gfPairs(), k = S.gf && S.gf.key; const j = P.findIndex(q => gfKey(q) === k); return j >= 0 ? j : (S.gf ? S.gf.i : -1); };
+$('gfPrev').onclick = () => { if (S.gf && GF.wide) gfOpen(gfCurIdx() - 1); else $('gfBtn').click(); }; $('gfNext').onclick = () => { if (S.gf && GF.wide) gfOpen(gfCurIdx() + 1); else $('gfBtn').click(); };
 $('track').onclick = async () => {
   const f0 = cur, b0 = S.frames[f0] && S.frames[f0].ball; if (!b0) { toast('Switch to Ball and click the ball on this frame first'); return; }
   push(); tracking = true; $('track').hidden = true; $('stopT').hidden = false;
