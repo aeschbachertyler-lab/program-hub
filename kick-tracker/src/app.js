@@ -1011,7 +1011,7 @@ async function gfLoad(which, file) {
     const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.playsInline = true; v.src = URL.createObjectURL(file);
     await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('this browser cannot read that video file')); });
     let mp4 = null; try { mp4 = await mp4Open(file); } catch (e) { mp4 = null; } const r = await gfSplit(v, file.name); GF[which] = { file, v, mp4, fps: null, clips: r.clips, strip: r.strip, name: file.name.replace(/\.[^.]+$/, '') }; GF.saved = {}; if (which === 'wide') gfAutoRoles(GF.wide);
-    $('gfStatus').textContent = `${file.name}: ${r.clips.length} clips found (${r.n} pictures checked, one every ${r.spacing.toFixed(2)} s)`; gfDraw();
+    $('gfStatus').textContent = `${file.name}: ${r.clips.length} clips found (${r.n} pictures checked, one every ${r.spacing.toFixed(2)} s)`; gfDraw(); if (which === 'wide' && GF.pat !== 'sep') { if (mp4) filmPersistSoon(); else $('gfStatus').textContent += ' — this file can\'t be kept in the site (its format can\'t be read directly), so keep it handy.'; }
   } catch (e) { $('gfStatus').textContent = 'Could not read that file: ' + (e.message || e); } finally { GF.busy = false; } }
 function gfPairs() { // the play list, built from each clip's role (one file), or wide play i with tight play i+offset (two files)
   const W = GF.wide; if (!W) return [];
@@ -1021,7 +1021,9 @@ function gfPairs() { // the play list, built from each clip's role (one file), o
     flush(); return out.slice(Math.max(0, GF.off)); }
   const merged = F => { const out = []; for (const q of F.clips) { if (q.short && out.length) out[out.length - 1] = gfMerge([out[out.length - 1], q]); else out.push(q); } return out.filter(q => !q.short); };
   const TP = GF.tight ? merged(GF.tight) : []; return merged(W).map((p, i) => { const tp = TP[i + GF.off]; return { w: { src: W, p }, t: tp ? { src: GF.tight, p: tp } : null }; }).filter(q => !(GF.removed && GF.removed.has(gfKey(q)))); }
-function gfDraw() { const P = gfPairs(), cur0 = S.gf ? P.findIndex(q => gfKey(q) === S.gf.key) : -1;
+function gfDraw() { if (GF.wide && GF.pat !== 'sep') filmPersistSoon();
+  gfDraw0(); }
+function gfDraw0() { const P = gfPairs(), cur0 = S.gf ? P.findIndex(q => gfKey(q) === S.gf.key) : -1;
   $('gfList').innerHTML = P.length ? P.map((q, i) => `<div class="gfrow${i === cur0 ? ' on' : ''}"><b>${i + 1}</b>${[q.w, q.t].map(x => x ? `<figure><img src="${x.p.thumb}"><figcaption>${(x.p.tb - x.p.ta).toFixed(1)} s</figcaption></figure>` : '<figure class="none">no tight clip</figure>').join('')}<button data-gfopen="${i}" class="primary">Open</button><button data-gfdel="${i}" title="Take this play off the list (their kick, a penalty…). Check the clips brings it back.">Remove</button></div>`).join('') : '<i>Load the wide film to list its plays.</i>';
   $('gfOff').textContent = GF.off >= 0 ? `+${GF.off}` : GF.off; $('gfOffRow').style.display = GF.wide && (GF.tight || GF.pat !== 'sep') ? 'flex' : 'none'; $('gfOffTxt').textContent = GF.pat !== 'sep' ? 'clips skipped at the start — shift if the plays come out out of step (a scoreboard showing as wide, say).' : 'tight clips shifted from the wide ones — shift if a play is missing in one angle.'; $('gfTightL').style.display = GF.pat === 'sep' ? '' : 'none'; $('gfEdit').style.display = GF.wide && GF.pat !== 'sep' ? '' : 'none'; $('gfRep').style.display = GF.report ? '' : 'none'; $('gfList').hidden = !$('gfClips').hidden; gfDrawClips(); }
 const ROLE = { S: 'Scoreboard', W: 'Wide', T: 'Tight', X: 'Skip' }, mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -1090,7 +1092,9 @@ GF.cache = new Map(); GF.pre = Promise.resolve();
 function gfPrepVideo(src) { if (!src.vp) { src.vp = document.createElement('video'); src.vp.muted = true; src.vp.preload = 'auto'; src.vp.playsInline = true; src.vp.src = src.v.src; } return src.vp; }
 const gfKey = q => q && q.w ? q.w.p.ta.toFixed(2) : '';
 function gfFetch(i, bg) { const q = gfPairs()[i]; if (!q || !q.w) return null; const key = gfKey(q); if (GF.cache.has(key)) return GF.cache.get(key);
-  const job = async () => { const vw_ = bg ? gfPrepVideo(q.w.src) : q.w.src.v; if (bg && vw_.readyState < 2) await new Promise(r => { vw_.onloadeddata = r; setTimeout(r, 4000); });
+  const job = async () => { if (q.w.src.stored || !q.w.src.file) { const R = await storedPlay(q); if (!R || !R.w) throw new Error('This play was not kept in the site — pick the film file again to pull it.');
+      const xs = (seg, p) => ({ src: { mp4: seg, file: seg.blob, fps: null }, p }); const wx = xs(R.w, R.wp), wf = await gfExtractMP4(wx, `Play ${i + 1} wide`, 0, bg), tf = R.t ? await gfExtractMP4(xs(R.t, R.tp), `Play ${i + 1} tight`, wf.length + 2, bg) : []; return { wf, tf, fps: wx.src.fps }; }
+    const vw_ = bg ? gfPrepVideo(q.w.src) : q.w.src.v; if (bg && vw_.readyState < 2) await new Promise(r => { vw_.onloadeddata = r; setTimeout(r, 4000); });
     const wf = await gfExtract(q.w, `Play ${i + 1} wide`, 0, vw_, bg), tv = q.t ? (bg ? gfPrepVideo(q.t.src) : q.t.src.v) : null; if (tv && bg && tv.readyState < 2) await new Promise(r => { tv.onloadeddata = r; setTimeout(r, 4000); });
     const tf = q.t ? await gfExtract(q.t, `Play ${i + 1} tight`, wf.length + 2, tv, bg) : []; return { wf, tf, fps: q.w.src.fps }; };
   const pr = bg ? (GF.pre = GF.pre.then(job, job)) : job(); pr.catch(() => GF.cache.delete(key)); GF.cache.set(key, pr);
@@ -1098,7 +1102,7 @@ function gfFetch(i, bg) { const q = gfPairs()[i]; if (!q || !q.w) return null; c
   const P = gfPairs(), keepK = new Set([i - 1, i, i + 1].map(j => gfKey(P[j]))); for (const k of [...GF.cache.keys()]) if (!keepK.has(k) && GF.cache.size > 3) GF.cache.delete(k);
   return pr; }
 async function gfOpen(i) { const P = gfPairs(), q = P[i]; if (!q || GF.busy) return; GF.busy = true; $('mGF').hidden = true;
-  try { stopPreview && stopPreview(); if (S.gf && SRC && SRC.frames && S.gf.key) GF.saved[S.gf.key] = { S: JSON.stringify(S), keep: SRC.frames.map(f => f.k) }; if (!q.w) return; const key = gfKey(q), ready = GF.cache.has(key); if (ready) toast(`Play ${i + 1}: opening…`); const got = await gfFetch(i, false); if (!got) return; const wf = got.wf, tf = got.tf; q.w.src.fps = got.fps || q.w.src.fps;
+  try { stopPreview && stopPreview(); if (S.gf && SRC && SRC.frames && S.gf.key) GF.saved[S.gf.key] = { S: JSON.stringify(S), keep: SRC.frames.map(f => f.k) }; if (!q.w) return; const key = gfKey(q), ready = GF.cache.has(key); if (ready) toast(`Play ${i + 1}: opening…`); let got; try { got = await gfFetch(i, false); } catch (e) { toast(e.message || String(e)); return; } if (!got) return; const wf = got.wf, tf = got.tf; q.w.src.fps = got.fps || q.w.src.fps;
     const name = `${GF.wide.name} · play ${i + 1}`; if (!q.w) return; await loadClip(wf.concat(tf), name);
     S.cuts = tf.length ? [wf.length] : []; S.fps = q.w.src.fps; $('fps').value = S.fps; S.fpsSure = true; S.timeBy = 'frames'; $('timeBy').value = 'frames'; S.capInfo = null;
     S.gf = { i, key, n: P.length, wide: GF.wide.name, tight: GF.tight ? GF.tight.name : null };
@@ -1107,7 +1111,44 @@ async function gfOpen(i) { const P = gfPairs(), q = P[i]; if (!q || GF.busy) ret
     toast(`Play ${i + 1} of ${P.length}: ${wf.length} wide frames${tf.length ? ` + ${tf.length} tight` : ''}, every frame at ${S.fps} fps — exact timing. Trim each angle with Start here [ / End here ] inside that angle.`);
   } finally { GF.busy = false; if (S.gf && S.gf.i === i && i + 1 < P.length) setTimeout(() => gfFetch(i + 1, true), 300); } }
 
-$('gfBtn').onclick = () => { $('mGF').hidden = false; gfDraw(); };
+// ---------- the film lives in the site: after one read, every play's wide and tight are copied out of the film and kept in this browser ----------
+const FDB = { db: null, t: null };
+const fdb = () => FDB.db || (FDB.db = new Promise((res, rej) => { const r = indexedDB.open('kftFilm', 1); r.onupgradeneeded = () => { r.result.createObjectStore('films', { keyPath: 'id' }); r.result.createObjectStore('plays', { keyPath: 'id' }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+const ftx = async (store, mode, fn) => { const db = await fdb(); return new Promise((res, rej) => { const tx = db.transaction(store, mode), st = tx.objectStore(store), out = fn(st); tx.oncomplete = () => res(out && out.result !== undefined && out instanceof IDBRequest ? out.result : out instanceof IDBRequest ? out.result : out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); }); };
+const filmId = F => F.id || (F.id = `${F.name}|${F.file ? F.file.size : ''}`);
+// copy the compressed pictures for one clip straight out of the film (no decoding): from the keyframe before it to its end
+async function segOf(src, lo, hi) { const M = src.mp4; if (!M) return null; const S = M.samples, ts = M.ts; let i0 = -1, i1 = -1;
+  for (let i = 0; i < S.length; i++) { const c = S[i].cts / ts; if (c >= lo - 1e-4 && c <= hi + 1e-4) { if (i0 < 0 || i < i0) i0 = i; if (i > i1) i1 = i; } } if (i0 < 0) return null;
+  while (i0 > 0 && !S[i0].is_sync) i0--; i1 = Math.min(S.length - 1, i1 + 4); let base = Infinity, end = 0; for (let i = i0; i <= i1; i++) { base = Math.min(base, S[i].offset); end = Math.max(end, S[i].offset + S[i].size); }
+  const ab = await src.file.slice(base, end).arrayBuffer();
+  return { codec: M.codec, w: M.w, h: M.h, description: M.description, ts, dt: M.dt, samples: S.slice(i0, i1 + 1).map(q => ({ cts: q.cts, duration: q.duration, is_sync: q.is_sync, offset: q.offset - base, size: q.size })), blob: new Blob([ab]) }; }
+function filmRecord(F) { return { id: filmId(F), name: F.name, size: F.file ? F.file.size : F.size, pat: GF.pat, off: GF.off, at: Date.now(), removed: [...(GF.removed || [])], saved: GF.saved,
+  clips: F.clips.map(c => ({ ta: c.ta, tb: c.tb, lo: c.lo, hi: c.hi, role: c.role, manual: !!c.manual, cutKind: c.cutKind, cutSim: c.cutSim, still: c.still, short: c.short, thumb: c.thumb, gr: c.gr, fc: c.ft ? Array.from(c.ft.c) : null, fe: c.ft ? Array.from(c.ft.e) : null })),
+  strip: F.strip, nPlays: gfPairs().length }; }
+function filmPersistSoon() { clearTimeout(FDB.t); FDB.t = setTimeout(filmPersist, 1200); }
+async function filmPersist() { const F = GF.wide; if (!F || GF.pat === 'sep') return; try { if (S.gf && S.gf.key && SRC && SRC.frames) GF.saved[S.gf.key] = { S: JSON.stringify(S), keep: SRC.frames.map(f => f.k) }; await ftx('films', 'readwrite', st => st.put(filmRecord(F))); if (F.mp4 && F.file) filmSavePlays(); } catch (e) { console.warn('film save', e); } }
+// copy out every play that isn't stored yet (runs in the background; quick, it's only copying)
+async function filmSavePlays() { const F = GF.wide; if (!F || !F.mp4 || !F.file || FDB.saving) return; FDB.saving = true; try { const id = filmId(F), P = gfPairs(), have = new Set(await ftx('plays', 'readonly', st => st.getAllKeys()));
+    let n = 0; for (let i = 0; i < P.length; i++) { const q = P[i], key = id + '|' + gfKey(q); if (have.has(key) || !q.w) continue;
+      const w = await segOf(q.w.src, q.w.p.lo - 0.05, q.w.p.hi + 0.05), t = q.t ? await segOf(q.t.src, q.t.p.lo - 0.05, q.t.p.hi + 0.05) : null;
+      await ftx('plays', 'readwrite', st => st.put({ id: key, film: id, key: gfKey(q), w, t, wp: { ...q.w.p, thumb: undefined, sg: undefined, ft: undefined }, tp: q.t ? { ...q.t.p, thumb: undefined, sg: undefined, ft: undefined } : null })); n++;
+      $('gfStatus').textContent = `Keeping the plays in the site… ${i + 1} of ${P.length}`; }
+    if (n) $('gfStatus').textContent = `All ${P.length} plays are kept in the site — next time, open them from Saved films without the file.`;
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+  } catch (e) { $('gfStatus').textContent = 'Could not keep the plays in the site: ' + (e.message || e) + ' (the browser may be out of space)'; } finally { FDB.saving = false; } }
+async function filmList() { try { return (await ftx('films', 'readonly', st => st.getAll())) || []; } catch (e) { return []; } }
+async function filmOpen(id) { const R = await ftx('films', 'readonly', st => st.get(id)); if (!R) return;
+  GF.wide = { id: R.id, name: R.name, size: R.size, file: null, v: null, mp4: null, stored: true, fps: null, strip: R.strip || [], clips: R.clips.map(c => ({ ...c, sg: c.fc ? Float32Array.from(c.fc) : null, ft: c.fc ? { c: Float32Array.from(c.fc), e: Float32Array.from(c.fe) } : null })) };
+  GF.tight = null; GF.pat = R.pat; $('gfPat').value = R.pat; GF.off = R.off || 0; GF.removed = new Set(R.removed || []); GF.saved = R.saved || {}; GF.cache = new Map(); GF.report = null;
+  $('gfStatus').textContent = `${R.name}: opened from the site.`; gfDraw(); }
+async function filmDelete(id) { const keys = (await ftx('plays', 'readonly', st => st.getAllKeys())).filter(k => k.startsWith(id + '|')); await ftx('plays', 'readwrite', st => { keys.forEach(k => st.delete(k)); }); await ftx('films', 'readwrite', st => st.delete(id)); if (GF.wide && GF.wide.id === id) { GF.wide = null; } gfDrawSaved(); gfDraw(); }
+async function gfDrawSaved() { const L = await filmList(), box = $('gfSaved'); if (!L.length) { box.innerHTML = ''; return; }
+  let used = ''; try { const e = await navigator.storage.estimate(); used = ` · ${(e.usage / 1e9).toFixed(1)} GB used of ${(e.quota / 1e9).toFixed(0)} GB available`; } catch (e) {}
+  box.innerHTML = `<div style="font-size:12px;font-weight:600;color:#555;margin:4px 0">SAVED FILMS${used}</div>` + L.sort((a, b) => b.at - a.at).map(R => `<div class="gfrow"><b style="width:auto;text-align:left;flex:1">${R.name}</b><span style="font-size:12px;color:#555">${R.nPlays || '?'} plays · saved ${new Date(R.at).toLocaleDateString()}</span><button class="primary" data-filmopen="${R.id}">Open</button><button data-filmdel="${R.id}">Delete</button></div>`).join(''); }
+$('gfSaved').onclick = e => { const o = e.target.closest('[data-filmopen]'), d = e.target.closest('[data-filmdel]'); if (o) filmOpen(o.dataset.filmopen); if (d && confirm('Delete this film and all its saved plays from the site? Your library kicks stay.')) filmDelete(d.dataset.filmdel); };
+// a stored play, read back out of the site
+async function storedPlay(q) { const F = GF.wide; const R = await ftx('plays', 'readonly', st => st.get(filmId(F) + '|' + gfKey(q))); return R; }
+$('gfBtn').onclick = () => { $('mGF').hidden = false; gfDraw(); gfDrawSaved(); };
 $('gfClose').onclick = () => $('mGF').hidden = true;
 $('gfWide').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) gfLoad('wide', f); };
 $('gfTight').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) gfLoad('tight', f); };
@@ -1486,7 +1527,7 @@ document.addEventListener('drop', e => { const f = e.dataTransfer.files && e.dat
 const WK = { db: null, sig: null, t: null };
 const wdb = () => WK.db || (WK.db = new Promise((res, rej) => { const r = indexedDB.open('kftWork', 1); r.onupgradeneeded = () => { r.result.createObjectStore('meta'); r.result.createObjectStore('frames'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
 const wtx = async (stores, mode, fn) => { const db = await wdb(); return new Promise((res, rej) => { const tx = db.transaction(stores, mode); const out = fn(tx); tx.oncomplete = () => res(out instanceof IDBRequest ? out.result : out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); }); };
-async function autosave() { try { if (!SRC || !vw) return; const live = SRC.kind === 'live', sig = live ? `${SRC.frames.length}:${OFF()}:${total}:${SRC.frames[0] && SRC.frames[0].t}` : 'video';
+async function autosave() { if (S.gf && GF.wide) filmPersistSoon(); try { if (!SRC || !vw) return; const live = SRC.kind === 'live', sig = live ? `${SRC.frames.length}:${OFF()}:${total}:${SRC.frames[0] && SRC.frames[0].t}` : 'video';
     if (live && sig !== WK.sig) { const fr = SRC.frames.slice(OFF(), OFF() + total); await wtx(['frames'], 'readwrite', tx => { const st = tx.objectStore('frames'); st.clear(); fr.forEach((f, i) => st.put({ t: f.t, blob: f.blob }, i)); }); WK.sig = sig; }
     const st = JSON.parse(JSON.stringify(S)); await wtx(['meta'], 'readwrite', tx => tx.objectStore('meta').put({ S: st, live, n: live ? total : 0, video: S.video, at: Date.now(), sig }, 'cur')); } catch (e) { console.warn('autosave', e); } }
 function autosaveSoon() { clearTimeout(WK.t); WK.t = setTimeout(autosave, 1500); }
