@@ -1010,7 +1010,7 @@ async function gfLoad(which, file) {
   if (GF.busy) return; GF.busy = true; try {
     const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.playsInline = true; v.src = URL.createObjectURL(file);
     await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('this browser cannot read that video file')); });
-    const r = await gfSplit(v, file.name); GF[which] = { file, v, fps: null, clips: r.clips, strip: r.strip, name: file.name.replace(/\.[^.]+$/, '') }; GF.saved = {}; if (which === 'wide') gfAutoRoles(GF.wide);
+    let mp4 = null; try { mp4 = await mp4Open(file); } catch (e) { mp4 = null; } const r = await gfSplit(v, file.name); GF[which] = { file, v, mp4, fps: null, clips: r.clips, strip: r.strip, name: file.name.replace(/\.[^.]+$/, '') }; GF.saved = {}; if (which === 'wide') gfAutoRoles(GF.wide);
     $('gfStatus').textContent = `${file.name}: ${r.clips.length} clips found (${r.n} pictures checked, one every ${r.spacing.toFixed(2)} s)`; gfDraw();
   } catch (e) { $('gfStatus').textContent = 'Could not read that file: ' + (e.message || e); } finally { GF.busy = false; } }
 function gfPairs() { // the play list, built from each clip's role (one file), or wide play i with tight play i+offset (two files)
@@ -1029,7 +1029,7 @@ function gfDrawClips() { const F = GF.wide, box = $('gfClips'); if (!F || GF.pat
   box.innerHTML = F.clips.map((c, i) => `<div class="gfclip r${c.role || 'X'}"><img src="${c.thumb}"><div><b>${mmss(c.ta)}</b> · ${(c.tb - c.ta).toFixed(1)} s${c.cutKind === 'fade' ? ' · fades in' : ''}</div><select data-gfrole="${i}">${Object.entries(ROLE).map(([k, n]) => `<option value="${k}"${c.role === k ? ' selected' : ''}>${n}</option>`).join('')}</select>${i ? `<button data-gfjoin="${i}" title="This isn't a new clip — join it to the one above">Join ↑</button>` : ''}<button data-gfsplit="${i}" title="A clip change was missed inside this one">Split…</button></div>${GF.splitAt === i ? `<div class="gfstrip">${F.strip.filter(q => q.t > c.ta + 0.3 && q.t < c.tb - 0.3).map(q => `<figure data-gfcut="${q.t}"><img src="${q.img}"><figcaption>${mmss(q.t)}</figcaption></figure>`).join('') || '<i>Too short to split.</i>'}<div style="font-size:12px;color:#555;width:100%">Click the first picture of the new clip.</div></div>` : ''}`).join(''); }
 
 // turning frames into pictures is the slow part, so it happens in background workers, several at once, while the clip plays
-const ENC = { pool: null, next: 0, id: 0, wait: new Map() };
+const ENC = { pool: null, next: 0, id: 0, wait: new Map(), inflight: 0 };
 function encPool() { if (ENC.pool !== null) return ENC.pool; ENC.pool = [];
   try { if (typeof OffscreenCanvas === 'undefined') return ENC.pool; const src = "let c,x;onmessage=async e=>{const{id,b}=e.data;try{if(!c||c.width!==b.width||c.height!==b.height){c=new OffscreenCanvas(b.width,b.height);x=c.getContext('2d');}x.drawImage(b,0,0);b.close();const blob=await c.convertToBlob({type:'image/jpeg',quality:0.9});postMessage({id,blob});}catch(err){postMessage({id,err:String(err)});}}";
     const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
@@ -1037,7 +1037,35 @@ function encPool() { if (ENC.pool !== null) return ENC.pool; ENC.pool = [];
   return ENC.pool; }
 async function encFrame(bmp) { const pool = encPool(); if (pool.length) { const id = ++ENC.id; return new Promise((res, rej) => { ENC.wait.set(id, { res, rej }); pool[ENC.next++ % pool.length].postMessage({ id, b: bmp }, [bmp]); }); }
   const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0); bmp.close(); return new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)); }
-async function gfExtract(x, label, base, v = x.src.v, quiet = false) { // play just this clip (from a little before to a little after) and keep every frame
+// Reading frames straight out of the MP4 (the way video editors do), using the computer's video decoder: seconds instead of minutes, every frame exact
+async function mp4Open(file) { if (typeof VideoDecoder === 'undefined' || typeof MP4Box === 'undefined') return null;
+  let off = 0, moov = null, ftyp = null; const size = file.size;
+  while (off < size && !(moov && ftyp)) { const h = new DataView(await file.slice(off, off + 16).arrayBuffer()); let len = h.getUint32(0); const type = String.fromCharCode(h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7)); if (len === 1) len = Number(h.getBigUint64(8)); else if (len === 0) len = size - off; if (len < 8) return null; if (type === 'moov') moov = { off, len }; if (type === 'ftyp') ftyp = { off, len }; off += len; }
+  if (!moov || !ftyp) return null; const mp = MP4Box.createFile(); let info = null; mp.onReady = i => info = i;
+  for (const b of [ftyp, moov]) { const ab = await file.slice(b.off, b.off + b.len).arrayBuffer(); ab.fileStart = b.off; mp.appendBuffer(ab); } mp.flush(); if (!info || !info.videoTracks.length) return null;
+  const vt = info.videoTracks[0], trak = mp.getTrackById(vt.id), e = trak.mdia.minf.stbl.stsd.entries[0], box = e.avcC || e.hvcC || e.vpcC || e.av1C; if (!box) return null;
+  const ds = new DataStream(undefined, 0, DataStream.BIG_ENDIAN); box.write(ds); const M = { codec: vt.codec, w: vt.video.width, h: vt.video.height, description: new Uint8Array(ds.buffer, 8), samples: trak.samples, ts: vt.timescale };
+  try { const sup = await VideoDecoder.isConfigSupported({ codec: M.codec, codedWidth: M.w, codedHeight: M.h, description: M.description }); if (!sup.supported) return null; } catch (err) { return null; }
+  const du = M.samples.map(q => q.duration).sort((a, b) => a - b); M.dt = du[du.length >> 1] / M.ts; return M; }
+async function mp4Frames(M, file, t0, t1, onFrame, onProg) { const S = M.samples, ts = M.ts; let i0 = -1, i1 = -1;
+  for (let i = 0; i < S.length; i++) { const c = S[i].cts / ts; if (c >= t0 - 1e-4 && c <= t1 + 1e-4) { if (i0 < 0 || i < i0) i0 = i; if (i > i1) i1 = i; } } if (i0 < 0) return;
+  while (i0 > 0 && !S[i0].is_sync) i0--; i1 = Math.min(S.length - 1, i1 + 4); let base = Infinity, end = 0; for (let i = i0; i <= i1; i++) { base = Math.min(base, S[i].offset); end = Math.max(end, S[i].offset + S[i].size); }
+  const buf = new Uint8Array(await file.slice(base, end).arrayBuffer()); let err = null;
+  const dec = new VideoDecoder({ output: f => { const t = f.timestamp / 1e6; if (t >= t0 - 1e-4 && t <= t1 + 1e-4) onFrame(f, t); else f.close(); }, error: e => err = e });
+  dec.configure({ codec: M.codec, codedWidth: M.w, codedHeight: M.h, description: M.description });
+  for (let i = i0; i <= i1; i++) { if (err) break; const q = S[i]; dec.decode(new EncodedVideoChunk({ type: q.is_sync ? 'key' : 'delta', timestamp: Math.round(q.cts * 1e6 / ts), duration: Math.round(q.duration * 1e6 / ts), data: buf.subarray(q.offset - base, q.offset - base + q.size) }));
+    if (onProg && i % 10 === 0) onProg((i - i0) / Math.max(1, i1 - i0)); while (!err && (dec.decodeQueueSize > 12 || ENC.inflight > 24)) await new Promise(r => setTimeout(r, 3)); }
+  if (!err) await dec.flush(); try { dec.close(); } catch (e) {} if (err) throw err; }
+async function gfExtractMP4(x, label, base, quiet) { const M = x.src.mp4, raw = [];
+  await mp4Frames(M, x.src.file, Math.max(0, x.p.lo - 0.05), x.p.hi + 0.05, (f, t) => { const sg = smallGray(f), r = { t, sg, c: gfCol(f), e: gfEdge(sg) }; ENC.inflight++; r.blob = createImageBitmap(f).then(b => { f.close(); return encFrame(b); }).finally(() => ENC.inflight--); raw.push(r); },
+    pr => { if (!quiet) toast(`${label}: pulling frames ${Math.round(pr * 100)}%`); });
+  raw.sort((a, b) => a.t - b.t); const rates = [23.976, 25, 29.97, 30, 50, 59.94, 60]; x.src.fps = rates.reduce((p, q) => Math.abs(1 / q - M.dt) < Math.abs(1 / p - M.dt) ? q : p);
+  const fs = raw.map((r, i) => i ? gfSim(raw[i - 1], r) : 1), hardF = i => gfDark(raw[i - 1].sg) !== gfDark(raw[i].sg) || fs[i] < 0.5 || (fs[i] < 0.92 && (i < 2 || fs[i - 1] > fs[i] + 0.12) && (i + 1 >= fs.length || fs[i + 1] > fs[i] + 0.12));
+  let a = 0, z = raw.length - 1; for (let i = 1; i < raw.length; i++) if (hardF(i) && raw[i].t <= x.p.ta + 1e-3) a = i; for (let i = raw.length - 1; i > a; i--) if (hardF(i) && raw[i].t > x.p.tb + 1e-3) z = i - 1;
+  if (!quiet) toast(`${label}: finishing pictures…`); const blobs = await Promise.all(raw.slice(a, z + 1).map(r => r.blob)); raw.forEach((r, i) => { if (i < a || i > z) r.blob.catch(() => {}); });
+  return blobs.map((blob, j) => ({ t: (base + j) * 1000 / x.src.fps, blob, sg: raw[a + j].sg, k: base + j })); }
+async function gfExtract(x, label, base, v = x.src.v, quiet = false) {
+  if (x.src.mp4) { try { return await gfExtractMP4(x, label, base, quiet); } catch (e) { x.src.mp4 = null; if (!quiet) toast(`${label}: the fast reader couldn't decode this file (${e.message || e}) — using the slower way`); } } // play just this clip (from a little before to a little after) and keep every frame
   const raw = []; let rate = 1, frames = null;
   // the film's true frame spacing, measured once per file by playing a moment very slowly (at full speed a busy computer can drop every other frame evenly, which looks like half the frame rate)
   if (!x.src.dt) { const ts = []; await gfPlayThrough(v, Math.max(0, x.p.ta + 0.2), Math.min(v.duration, x.p.ta + 0.6), 0.25, t => ts.push(t)); const d0 = []; for (let i = 1; i < ts.length; i++) d0.push(ts[i] - ts[i - 1]); d0.sort((p, q) => p - q); x.src.dt = d0[Math.floor(d0.length * 0.25)] || 1 / 30; }
