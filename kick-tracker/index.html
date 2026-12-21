@@ -79,7 +79,7 @@ label.f{display:grid;gap:2px;font-size:12px;font-weight:600;color:var(--mute);te
 .picrow{display:flex;gap:6px}.picrow img{width:100%;max-width:240px;aspect-ratio:1;object-fit:cover;border-radius:6px;background:#000}
 table.cmp{border-collapse:collapse;font-size:13px;width:100%}table.cmp td,table.cmp th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}table.cmp th{position:sticky;top:0;background:#fff}
 </style></head><body>
-<header><h1>Kick Flight Tracker</h1><span class="sub">FG · PAT · Punt · Kickoff — game film, one angle at a time · <span id="ver">version Dec 20 23:24</span></span>
+<header><h1>Kick Flight Tracker</h1><span class="sub">FG · PAT · Punt · Kickoff — game film, one angle at a time · <span id="ver">version Dec 21 00:55</span></span>
 <span style="margin-left:auto" class="bar"><button id="libAdd" title="Save this kick's strike picture, steps, flight and numbers so you can compare kicks">Add to library</button><button id="libCmp">Compare kicks</button><button id="saveS">Save session</button><label class="btn" for="openS">Open session</label><input type="file" id="openS" accept=".json" hidden></span></header>
 <main>
 <section>
@@ -252,7 +252,30 @@ const KM = (() => {
     return { z0, vz, s0, vs, tApex: tA, apex: z0 + vz * tA - G * tA * tA / 2, sApex: s0 + vs * tA, rms: res,
       zAt: t => z0 + vz * t - G * t * t / 2, sAt: t => s0 + vs * t, tAtS: s => (s - s0) / vs };
   }
-  return { mul, inv, ap, homog, camera, project, ray, onPlane, onGround, calErr, fitFlight, G, unit, len, sub, dot, cross };
+  // ---- launch model: measure the ball's first stretch, then fly it forward with air drag (like a golf launch monitor) ----
+  // units: yards, seconds. Drag: a = -k |v| v, k in 1/yd (a kicked football end over end is around 0.008)
+  function flyDrag(st, k, tEnd = 8, dt = 0.004) { let { s, z, vs, vz } = st; const out = [{ t: 0, s, z, vs, vz }];
+    for (let t = dt; t <= tEnd + 1e-9; t += dt) { // midpoint (RK2) step
+      const v1 = Math.hypot(vs, vz), as1 = -k * v1 * vs, az1 = -G - k * v1 * vz, ms = vs + as1 * dt / 2, mz = vz + az1 * dt / 2, v2 = Math.hypot(ms, mz);
+      s += ms * dt; z += mz * dt; vs += -k * v2 * ms * dt; vz += (-G - k * v2 * mz) * dt; out.push({ t, s, z, vs, vz }); if (z < -1 && vz < 0) break; }
+    const at = t => { const i = Math.min(out.length - 1, Math.max(0, Math.round(t / dt))); return out[i]; };
+    const tAtS = x => { for (let i = 1; i < out.length; i++) if (out[i].s >= x) { const a = out[i - 1], b = out[i], f = (x - a.s) / ((b.s - a.s) || 1e-9); return a.t + f * (b.t - a.t); } return null; };
+    let ap = out[0]; for (const q of out) if (q.z > ap.z) ap = q; let land = null; for (let i = 1; i < out.length; i++) if (out[i].z <= 0 && out[i - 1].z > 0 && out[i].vz < 0) { const a = out[i - 1], b = out[i], f = a.z / ((a.z - b.z) || 1e-9); land = { t: a.t + f * (b.t - a.t), s: a.s + f * (b.s - a.s) }; break; }
+    return { path: out, at, tAtS, zAtS: x => { const t = tAtS(x); return t == null ? null : at(t).z; }, apex: ap, land }; }
+  // fit the launch (start point and velocity) to tracked points, with drag k held fixed
+  function fitLaunch(pts, k) { if (pts.length < 3) return null; const nd = fitFlight(pts); if (!nd) return null; let x = [nd.s0, nd.z0, nd.vs, nd.vz]; const tmax = pts[pts.length - 1].t + 0.05;
+    const res = x => { const f = flyDrag({ s: x[0], z: x[1], vs: x[2], vz: x[3] }, k, tmax); return pts.flatMap(p => { const q = f.at(p.t); return [q.s - p.s, q.z - p.z]; }); };
+    for (let it = 0; it < 8; it++) { const r0 = res(x), J = [0, 1, 2, 3].map(j => { const h = j < 2 ? 0.01 : 0.05, xp = x.slice(); xp[j] += h; return res(xp).map((v, i) => (v - r0[i]) / h); });
+      const A = [0, 1, 2, 3].map(i => [0, 1, 2, 3].map(j => J[i].reduce((a, v, n) => a + v * J[j][n], 0) + (i === j ? 1e-6 : 0))), b = [0, 1, 2, 3].map(i => -J[i].reduce((a, v, n) => a + v * r0[n], 0));
+      const dx = solve4(A, b); if (!dx) break; x = x.map((v, i) => v + dx[i]); if (Math.hypot(...dx) < 1e-4) break; }
+    const r = res(x), rms = Math.sqrt(r.reduce((a, v) => a + v * v, 0) / r.length); return { s0: x[0], z0: x[1], vs: x[2], vz: x[3], k, rms, fly: tEnd => flyDrag({ s: x[0], z: x[1], vs: x[2], vz: x[3] }, k, tEnd) }; }
+  function solve4(A, b) { const n = 4, M = A.map((r, i) => r.concat(b[i])); for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r; if (Math.abs(M[p][c]) < 1e-12) return null; [M[c], M[p]] = [M[p], M[c]];
+      for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; } } return M.map((r, i) => r[n] / r[i]); }
+  // tune drag so the flight launched from the first stretch lands on the end check(s): [{s, z}] (height at a distance) and/or {hang: seconds to ground}
+  function tuneDrag(early, checks) { let best = null; for (let k = 0; k <= 0.03; k += 0.0005) { const L = fitLaunch(early, k); if (!L) continue; const f = L.fly(8); let e = 0, n = 0;
+      for (const c of checks) { if (c.s != null) { const z = f.zAtS(c.s); if (z == null) { e += 100; n++; continue; } e += ((z - c.z) / (c.wz || 0.3)) ** 2; n++; } if (c.hang != null) { if (!f.land) { e += 100; n++; continue; } e += ((f.land.t - c.hang) / 0.08) ** 2; n++; } if (c.land != null) { if (!f.land) { e += 100; n++; continue; } e += ((f.land.s - c.land) / 1.5) ** 2; n++; } }
+      if (n && (!best || e < best.e)) best = { k, e, L }; } return best; }
+  return { mul, inv, ap, homog, camera, project, ray, onPlane, onGround, calErr, fitFlight, flyDrag, fitLaunch, tuneDrag, G, unit, len, sub, dot, cross };
 })();
 if (typeof module !== 'undefined') module.exports = KM;
 
@@ -1491,6 +1514,35 @@ function evPanel() {
 }
 $('evs').onclick = async e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.set) { push(); const g = seg(cur); (S.evs[g] = S.evs[g] || {})[b.dataset.set] = cur; (S.evSrc = S.evSrc || {})[g + ':' + b.dataset.set] = 'set'; render(); } if (b.dataset.go) { await seek(evIn(b.dataset.go, seg(cur))); render(); } };
 
+// ---------- the launch model: measure the first stretch of flight, fly it forward with drag, check it against where the ball really went ----------
+const K_TYPICAL = 0.0082; let LIBK = {}; // learned drag per kicker, from kicks that had an end check
+async function loadLibK() { try { const L = await libGet(), by = {}; L.forEach(k => { const n = k.num || {}; if (n.kSrc === 'check' && n.kDrag > 0) (by[k.kicker || ''] = by[k.kicker || ''] || []).push(n.kDrag); }); LIBK = {}; for (const [w, a] of Object.entries(by)) { a.sort((x, y) => x - y); LIBK[w] = { k: a[a.length >> 1], n: a.length }; } } catch (e) {} }
+setTimeout(loadLibK, 500);
+let MODEL = { key: null, r: null };
+function modelFlight(pts, add) { const ft = v => (v * 3).toFixed(1) + ' ft';
+  if (pts.length < 4) { add('Flight model', 'Launch', null, 'track the ball for the first 10–15 yards after contact on the side angle (4+ frames)', true); return; }
+  // the launch window: the first ~15 yards / 0.6 s, where the ball is big and the camera hasn't moved much
+  let early = pts.filter(p => p.t <= 0.6 && p.s <= 15); if (early.length < 4) early = pts.slice(0, Math.min(pts.length, 6)); const later = pts.filter(p => !early.includes(p) && !p.weak);
+  const sp = spotPt(), d = kickDir(), sP = S.kType === 'FG' ? (110 - sp[0]) / d[0] : null, checks = [], said = [];
+  const pc = S.kType === 'FG' ? postCross() : null; if (pc && !pc.mismatch && sP) { checks.push({ s: sP, z: (10 + pc.over) / 3, wz: 0.25, what: 'height at the posts (end view)' }); }
+  if (S.kType !== 'FG' && NUM.hang > 0.5) checks.push({ hang: NUM.hang, what: 'hang time' });
+  const lm = S.marks.landB, lc = lm && camAt(lm.f), LP = lc && gnd(lc, lm.px, lm.py, 0); if (LP && S.kType !== 'FG') checks.push({ land: (LP[0] - sp[0]) * d[0] + (LP[1] - sp[1]) * d[1], what: 'landing spot' });
+  later.filter((_, i) => i % 3 === 0).slice(0, 12).forEach(p => checks.push({ s: p.s, z: p.z, wz: 0.6, what: 'later tracked frames', side: true }));
+  const kick = (S.kicker || '').trim(), prior = LIBK[kick] || null, key = JSON.stringify([early.map(p => [p.t, p.s, p.z]), checks.map(c => [c.s, c.z, c.hang, c.land]), prior && prior.k]);
+  if (MODEL.key !== key) { let k = prior ? prior.k : K_TYPICAL, src = prior ? 'learned' : 'typical', L = KM.fitLaunch(early, k);
+    if (checks.length) { const tu = KM.tuneDrag(early, checks); if (tu) { k = tu.k; L = tu.L; src = 'check'; } }
+    MODEL = { key, r: L && { L, k, src, f: L.fly(8) } }; }
+  const M = MODEL.r; if (!M) { add('Flight model', 'Launch', null, 'could not fit the first stretch of flight — check the tracked ball points', true); return; }
+  const { L, f } = M, v = Math.hypot(L.vs, L.vz), ang = Math.atan2(L.vz, L.vs) * 180 / Math.PI; NUM.kDrag = M.k; NUM.kSrc = M.src; NUM.modelSpeed = v * YDS2MPH; NUM.modelLaunch = ang;
+  add('Flight model', 'Launch', `${(v * YDS2MPH).toFixed(1)} mph at ${ang.toFixed(1)}°${NUM.latAngle != null ? `, ${Math.abs(NUM.latAngle).toFixed(1)}° ${NUM.latAngle >= 0 ? 'right' : 'left'}` : ''}`, `from the first ${early.length} frames (${early[early.length - 1].s.toFixed(1)} yds) · fit within ${ft(L.rms)}`, true);
+  NUM.predApex = f.apex.z * 3; add('Flight model', 'Apex (predicted)', `${ft(f.apex.z)} at ${f.apex.s.toFixed(1)} yds, ${f.apex.t.toFixed(2)} s`, '', false);
+  if (sP) { const z = f.zAtS(sP), t = f.tAtS(sP); if (z != null) { NUM.predCross = z * 3; add('Flight model', 'At the crossbar (predicted)', `${ft(z)} (${(z * 3 - 10 >= 0 ? '+' : '') + (z * 3 - 10).toFixed(1)} ft over) at ${t.toFixed(2)} s`, '', false); } }
+  if (f.land) { NUM.predHang = f.land.t; NUM.predLand = f.land.s; add('Flight model', S.kType === 'FG' ? 'Would land (predicted)' : 'Hang and distance (predicted)', `${f.land.t.toFixed(2)} s, ${f.land.s.toFixed(1)} yds from the spot`, '', false); }
+  // the checks: predicted vs. what really happened
+  const rows = []; for (const c of checks.filter(c => !c.side)) { if (c.s != null) { const z = f.zAtS(c.s); rows.push(`${c.what}: predicted ${z == null ? '—' : ft(z)}, actual ${ft(c.z)}`); } if (c.hang != null && f.land) rows.push(`hang: predicted ${f.land.t.toFixed(2)} s, actual ${c.hang.toFixed(2)} s`); if (c.land != null && f.land) rows.push(`landing: predicted ${f.land.s.toFixed(1)} yds, actual ${c.land.toFixed(1)} yds`); }
+  const nSide = checks.filter(c => c.side).length; if (nSide) { const e = checks.filter(c => c.side).map(c => { const z = f.zAtS(c.s); return z == null ? 0 : Math.abs(z - c.z); }); rows.push(`later tracked frames: within ${ft(e.reduce((a, b) => a + b, 0) / e.length)} on average (${nSide})`); }
+  add('Flight model', 'Check against the real flight', rows.length ? rows.join(' · ') : null, rows.length ? '' : (S.kType === 'FG' ? 'mark where the ball crosses the posts in the end view (both uprights + the ball) to check the prediction' : 'set Ball lands / caught (or mark the landing spot) to check the prediction'), true);
+  add('Flight model', 'Air drag used', `${(M.k * 1000).toFixed(1)} (×10⁻³ per yd)`, M.src === 'check' ? 'tuned on this kick so the flight lands on the check — saved with the kick so this kicker\'s drag is learned' : M.src === 'learned' ? `learned from ${prior.n} of ${kick}'s checked kicks` : 'typical end-over-end football — kicks with an end check will tune it', true); }
 // ---------- results ----------
 // a camera downfield of the kick, looking back at the kicker, sees left and right reversed
 function facingKicker(f) { const c = camAt(f); return c ? c.C[0] > spotPt()[0] : null; }
@@ -1547,7 +1599,7 @@ let NUM = {};
 function rangeGood(mph, deg, kpm) { const v0 = mph * 0.44704, th = deg * Math.PI / 180, g = 9.81; let x = 0, zz = 0.25, vx = v0 * Math.cos(th), vz = v0 * Math.sin(th), up = false; const dt = 0.002;
   for (let t = 0; t < 8; t += dt) { const sp = Math.hypot(vx, vz); vx -= kpm * sp * vx * dt; vz -= (g + kpm * sp * vz) * dt; x += vx * dt; zz += vz * dt; if (zz >= 3.048) up = true; if (up && zz < 3.048) return x / 0.9144; if (vx <= 0) break; } return up ? x / 0.9144 : null; }
 function goodFrom() { if (S.kType !== 'FG' || NUM.ballSpeed == null || NUM.launch == null || NUM.launch <= 5) return null;
-  const mid = rangeGood(NUM.ballSpeed, NUM.launch, 0.009), lo = rangeGood(NUM.ballSpeed, NUM.launch, 0.012), hi = rangeGood(NUM.ballSpeed, NUM.launch, 0.007); if (mid == null) return null;
+  const kpm = (NUM.kDrag || K_TYPICAL) / 0.9144, spd = NUM.modelSpeed || NUM.ballSpeed, la = NUM.modelLaunch || NUM.launch, unc = NUM.kSrc === 'check' ? 0.1 : NUM.kSrc === 'learned' ? 0.15 : 0.3, mid = rangeGood(spd, la, kpm), lo = rangeGood(spd, la, kpm * (1 + unc)), hi = rangeGood(spd, la, kpm * (1 - unc)); if (mid == null) return null;
   const offP = NUM.upOff != null ? NUM.upOff : NUM.latPosts; let aim = null; if (offP != null) { const hm = S.marks.hold, c = hm && camAt(hm.f), H = c && gnd(c, hm.px, hm.py, 0), d0 = ((110 - (H ? H[0] : spotPt()[0])) * kickDir()[0]); if (d0 > 0 && Math.abs(offP) > 0.3) aim = 8.6 / 3 * d0 / (Math.abs(offP) / 3); }
   return { mid: aim ? Math.min(mid, aim) : mid, lo: aim ? Math.min(lo, aim) : lo, hi: aim ? Math.min(hi, aim) : hi, aim, legs: mid }; }
 function results() {
@@ -1613,9 +1665,10 @@ function results() {
       NUM.latLOS = yAt(sL) * 3; NUM.latAngle = Math.atan(k) * 180 / Math.PI; if (sP) NUM.latPosts = yAt(sP) * 3;
       add('Flight', 'Line (left / right)', `${lr(yAt(sL))} at the LOS${sP ? `, heading ${lr(yAt(sP))} at the posts` : ''} · ${Math.abs(NUM.latAngle).toFixed(1)}° ${k >= 0 ? 'right' : 'left'} of the kick line`, `from both angles: end zone for left/right, sideline for distance and height · ${n} frames paired${flight.bad + LL.out ? ` · ${flight.bad + LL.out} didn't agree and were left out (check the end zone ball clicks and Foot contact in both angles)` : ''} · left/right as the kicker sees it${sP && Y[Y.length - 1].s < sP - 1 ? ' · posts value projected' : ''}`, true); }
     else add('Flight', 'Line (left / right)', null, 'track or click the ball in the end zone angle after contact, with Foot contact set there too — paired with the sideline it gives left/right', true); }
+  NUM.hang = T('contact', 'land'); modelFlight(pts, add);
   if (S.kType === 'FG') { const gf = goodFrom(), dep = +S.depth || 7, ylTxt = D => { const los = Math.round(D - 10 - dep); return los <= 0 ? 'goal line' : los === 50 ? '50' : los > 50 ? `own ${100 - los}` : `opponent's ${los}`; };
     if (gf) NUM.goodFrom = gf.mid;
-    add('Flight', 'Good from', gf && `about ${gf.mid.toFixed(0)} yds (${gf.lo.toFixed(0)}–${gf.hi.toFixed(0)}) — LOS at the ${ylTxt(gf.mid)}`, gf ? (gf.aim && gf.aim < gf.legs ? `aim is the limit: it was ${Math.abs(NUM.upOff ?? NUM.latPosts).toFixed(1)} ft ${(NUM.upOff ?? NUM.latPosts) > 0 ? 'right' : 'left'} at the posts, so from ${gf.aim.toFixed(0)}+ yds it misses ${(NUM.upOff ?? NUM.latPosts) > 0 ? 'right' : 'left'} (the leg alone gets it there from ${gf.legs.toFixed(0)})` : 'the crossbar is the limit') + ' · from ball speed and launch angle with typical air drag, no wind; kick distance = ball to posts' : 'needs ball speed and launch angle (track the ball from contact on the side angle)', false); }
+    add('Flight', 'Good from', gf && `about ${gf.mid.toFixed(0)} yds (${gf.lo.toFixed(0)}–${gf.hi.toFixed(0)}) — LOS at the ${ylTxt(gf.mid)}`, gf ? (gf.aim && gf.aim < gf.legs ? `aim is the limit: it was ${Math.abs(NUM.upOff ?? NUM.latPosts).toFixed(1)} ft ${(NUM.upOff ?? NUM.latPosts) > 0 ? 'right' : 'left'} at the posts, so from ${gf.aim.toFixed(0)}+ yds it misses ${(NUM.upOff ?? NUM.latPosts) > 0 ? 'right' : 'left'} (the leg alone gets it there from ${gf.legs.toFixed(0)})` : 'the crossbar is the limit') + ' · from the launch and the air drag in the flight model (' + (NUM.kSrc === 'check' ? 'tuned on this kick' : NUM.kSrc === 'learned' ? 'learned for this kicker' : 'typical') + '), no wind; kick distance = ball to posts' : 'needs ball speed and launch angle (track the ball from contact on the side angle)', false); }
   { let v = null, sub = 'track more of the flight', m = true; const mx = pts.reduce((a, p) => p.z > (a ? a.z : -1e9) ? p : a, null);
     if (mx && pts.length >= 3 && pts.indexOf(mx) < pts.length - 2 && pts[pts.length - 1].z < mx.z - 0.3) { v = `${(mx.z * 3).toFixed(1)} ft at ${mx.s.toFixed(1)} yds`; sub = 'highest tracked point'; }
     else if (fit && fit.vz > 0 && pts.length >= 5) { const last = pts[pts.length - 1]; if (fit.sApex > last.s * 1.8 + 3) { sub = `ball was still climbing when it left the picture (${(last.z * 3).toFixed(1)} ft at ${last.s.toFixed(1)} yds) — too far to estimate the top`; } else { v = `${(fit.apex * 3).toFixed(1)} ft at ${fit.sApex.toFixed(1)} yds`; sub = `fitted from ${pts.length} frames (fit ±${(fit.rms * 3).toFixed(1)} ft)`; m = false; } }
@@ -2005,7 +2058,7 @@ $('libThumbs').onclick = e => { const f = e.target.closest('figure'); if (!f) re
 $('libCancel').onclick = () => $('mAdd').hidden = true;
 $('libSave').onclick = async () => { const k = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: $('libName').value.trim() || 'Kick', kicker: $('libKicker').value.trim(), snapper: $('libSnapper').value.trim(), holder: $('libHolder').value.trim(), game: $('libGame').value.trim(), result: $('libResult').value, when: new Date().toISOString(), pics: cands.filter(c => c.on).map(c => ({ kind: c.kind, src: c.src })), ...kickData() };
   ['kicker', 'snapper', 'holder'].forEach(r => { if (k[r]) { S[r] = k[r]; rememberPlayer(r, k[r]); } }); bindAll();
-  if (await libPut([k])) { sel.add(k.id); saveSel(); $('mAdd').hidden = true; const n = (await libGet()).length; toast(`Saved to the library (${n} kick${n > 1 ? 's' : ''}). Compare kicks shows them side by side.`); } };
+  if (await libPut([k])) { loadLibK(); sel.add(k.id); saveSel(); $('mAdd').hidden = true; const n = (await libGet()).length; toast(`Saved to the library (${n} kick${n > 1 ? 's' : ''}). Compare kicks shows them side by side.`); } };
 const fx = (v, dg) => { const t = v.toFixed(dg); return /^-0(\.0+)?$/.test(t) ? t.slice(1) : t; }, fmtN = (v, dg) => v == null || v === '' ? '—' : typeof v === 'number' ? fx(v, dg) : esc(String(v));
 async function drawCompare() {
   const L = await libGet(), fK = $('cfKicker').value, fS = $('cfSnapper').value, fH = $('cfHolder').value, fT = $('cfType').value, fQ = $('cfText').value.trim().toLowerCase();

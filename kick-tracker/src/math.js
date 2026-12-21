@@ -78,6 +78,29 @@ const KM = (() => {
     return { z0, vz, s0, vs, tApex: tA, apex: z0 + vz * tA - G * tA * tA / 2, sApex: s0 + vs * tA, rms: res,
       zAt: t => z0 + vz * t - G * t * t / 2, sAt: t => s0 + vs * t, tAtS: s => (s - s0) / vs };
   }
-  return { mul, inv, ap, homog, camera, project, ray, onPlane, onGround, calErr, fitFlight, G, unit, len, sub, dot, cross };
+  // ---- launch model: measure the ball's first stretch, then fly it forward with air drag (like a golf launch monitor) ----
+  // units: yards, seconds. Drag: a = -k |v| v, k in 1/yd (a kicked football end over end is around 0.008)
+  function flyDrag(st, k, tEnd = 8, dt = 0.004) { let { s, z, vs, vz } = st; const out = [{ t: 0, s, z, vs, vz }];
+    for (let t = dt; t <= tEnd + 1e-9; t += dt) { // midpoint (RK2) step
+      const v1 = Math.hypot(vs, vz), as1 = -k * v1 * vs, az1 = -G - k * v1 * vz, ms = vs + as1 * dt / 2, mz = vz + az1 * dt / 2, v2 = Math.hypot(ms, mz);
+      s += ms * dt; z += mz * dt; vs += -k * v2 * ms * dt; vz += (-G - k * v2 * mz) * dt; out.push({ t, s, z, vs, vz }); if (z < -1 && vz < 0) break; }
+    const at = t => { const i = Math.min(out.length - 1, Math.max(0, Math.round(t / dt))); return out[i]; };
+    const tAtS = x => { for (let i = 1; i < out.length; i++) if (out[i].s >= x) { const a = out[i - 1], b = out[i], f = (x - a.s) / ((b.s - a.s) || 1e-9); return a.t + f * (b.t - a.t); } return null; };
+    let ap = out[0]; for (const q of out) if (q.z > ap.z) ap = q; let land = null; for (let i = 1; i < out.length; i++) if (out[i].z <= 0 && out[i - 1].z > 0 && out[i].vz < 0) { const a = out[i - 1], b = out[i], f = a.z / ((a.z - b.z) || 1e-9); land = { t: a.t + f * (b.t - a.t), s: a.s + f * (b.s - a.s) }; break; }
+    return { path: out, at, tAtS, zAtS: x => { const t = tAtS(x); return t == null ? null : at(t).z; }, apex: ap, land }; }
+  // fit the launch (start point and velocity) to tracked points, with drag k held fixed
+  function fitLaunch(pts, k) { if (pts.length < 3) return null; const nd = fitFlight(pts); if (!nd) return null; let x = [nd.s0, nd.z0, nd.vs, nd.vz]; const tmax = pts[pts.length - 1].t + 0.05;
+    const res = x => { const f = flyDrag({ s: x[0], z: x[1], vs: x[2], vz: x[3] }, k, tmax); return pts.flatMap(p => { const q = f.at(p.t); return [q.s - p.s, q.z - p.z]; }); };
+    for (let it = 0; it < 8; it++) { const r0 = res(x), J = [0, 1, 2, 3].map(j => { const h = j < 2 ? 0.01 : 0.05, xp = x.slice(); xp[j] += h; return res(xp).map((v, i) => (v - r0[i]) / h); });
+      const A = [0, 1, 2, 3].map(i => [0, 1, 2, 3].map(j => J[i].reduce((a, v, n) => a + v * J[j][n], 0) + (i === j ? 1e-6 : 0))), b = [0, 1, 2, 3].map(i => -J[i].reduce((a, v, n) => a + v * r0[n], 0));
+      const dx = solve4(A, b); if (!dx) break; x = x.map((v, i) => v + dx[i]); if (Math.hypot(...dx) < 1e-4) break; }
+    const r = res(x), rms = Math.sqrt(r.reduce((a, v) => a + v * v, 0) / r.length); return { s0: x[0], z0: x[1], vs: x[2], vz: x[3], k, rms, fly: tEnd => flyDrag({ s: x[0], z: x[1], vs: x[2], vz: x[3] }, k, tEnd) }; }
+  function solve4(A, b) { const n = 4, M = A.map((r, i) => r.concat(b[i])); for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r; if (Math.abs(M[p][c]) < 1e-12) return null; [M[c], M[p]] = [M[p], M[c]];
+      for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; } } return M.map((r, i) => r[n] / r[i]); }
+  // tune drag so the flight launched from the first stretch lands on the end check(s): [{s, z}] (height at a distance) and/or {hang: seconds to ground}
+  function tuneDrag(early, checks) { let best = null; for (let k = 0; k <= 0.03; k += 0.0005) { const L = fitLaunch(early, k); if (!L) continue; const f = L.fly(8); let e = 0, n = 0;
+      for (const c of checks) { if (c.s != null) { const z = f.zAtS(c.s); if (z == null) { e += 100; n++; continue; } e += ((z - c.z) / (c.wz || 0.3)) ** 2; n++; } if (c.hang != null) { if (!f.land) { e += 100; n++; continue; } e += ((f.land.t - c.hang) / 0.08) ** 2; n++; } if (c.land != null) { if (!f.land) { e += 100; n++; continue; } e += ((f.land.s - c.land) / 1.5) ** 2; n++; } }
+      if (n && (!best || e < best.e)) best = { k, e, L }; } return best; }
+  return { mul, inv, ap, homog, camera, project, ray, onPlane, onGround, calErr, fitFlight, flyDrag, fitLaunch, tuneDrag, G, unit, len, sub, dot, cross };
 })();
 if (typeof module !== 'undefined') module.exports = KM;
