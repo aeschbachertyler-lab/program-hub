@@ -317,10 +317,10 @@ cv.addEventListener('wheel', e => { if (live && live.view === 'preview') return;
 let drag = null;
 // ---------- yard numbers: box one, say what it is, and the camera follow tracks it (and picks up the next ones from the field map) ----------
 // college/high school: number tops 9 yds from the sideline, 6 ft tall -> centre 8 yds in
-const NUM_IN = 8, numY = side => side === 'L' ? NUM_IN : 160 / 3 - NUM_IN, NUM_XS = [10, 20, 30, 40, 50, 60, 70, 80, 90];
+const NUM_IN = 8, numY = side => side === 'C' ? 80 / 3 : side === 'L' ? NUM_IN : 160 / 3 - NUM_IN, NUM_XS = [10, 20, 30, 40, 50, 60, 70, 80, 90];
 let numMode = false, numDrag = null, numBox = null;
 function numBoxImg(H, X, side) { // where a number sits on screen: the 2-digit block is about 4 yds wide, 2 yds tall
-  const Y = numY(side), c = KM.ap(H, X, Y), q = [[X - 2, Y - 1], [X + 2, Y - 1], [X - 2, Y + 1], [X + 2, Y + 1]].map(([a, b]) => KM.ap(H, a, b));
+  const Y = numY(side), hx = side === 'C' ? 4 : 2, hy = side === 'C' ? 4 : 1, c = KM.ap(H, X, Y), q = [[X - hx, Y - hy], [X + hx, Y - hy], [X - hx, Y + hy], [X + hx, Y + hy]].map(([a, b]) => KM.ap(H, a, b));
   if (![c, ...q].every(p => isFinite(p[0]) && isFinite(p[1]))) return null; const xs = q.map(p => p[0]), ys = q.map(p => p[1]);
   return { cx: c[0], cy: c[1], w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; }
 const numR = b => Math.max(6, Math.min(110, Math.round(Math.max(b.w, b.h) / 2) + 2));
@@ -361,7 +361,7 @@ function numsRecover(nums, g, prevCal) { // the frame-to-frame match failed: loo
   for (const n of nums) { const b = numBoxImg(H, n.X, n.side); if (!b) continue; const r = numR(b); if (b.cx - r < 2 || b.cy - r < 2 || b.cx + r > vw - 3 || b.cy + r > vh - 3) continue;
     const T = numT(n, H, b.cx, b.cy, r); if (!T) continue; const m = matchS(g, T, b.cx, b.cy, 40, 0.002); if (m.score >= 0.75) { src.push([b.cx, b.cy]); dst.push([m.x, m.y]); } }
   if (src.length < 2) return null; return simFit(src, dst); }
-$('numBtn').onclick = () => { if (!vw) return; if (mode !== 'cal') setMode('cal'); numMode = !numMode; $('numBtn').classList.toggle('on', numMode); toast(numMode ? 'Drag a box around a yard number (both digits). Then say which number it is.' : 'Number boxing off'); };
+$('numBtn').onclick = () => { if (!vw) return; if (mode !== 'cal') setMode('cal'); numMode = !numMode; $('numBtn').classList.toggle('on', numMode); toast(numMode ? 'Drag a box around a yard number (both digits) or the midfield logo. Then say which it is.' : 'Number boxing off'); };
 cv.addEventListener('pointerdown', e => { if (!numMode || mode !== 'cal' || e.button !== 0 || e.shiftKey || !vw) return; e.stopImmediatePropagation(); const r = cv.getBoundingClientRect(); numDrag = toImg(e.clientX - r.left, e.clientY - r.top); numBox = null; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointermove', e => { if (!numDrag) return; e.stopImmediatePropagation(); const r = cv.getBoundingClientRect(), [x, y] = toImg(e.clientX - r.left, e.clientY - r.top); numBox = { x: Math.min(numDrag[0], x), y: Math.min(numDrag[1], y), w: Math.abs(x - numDrag[0]), h: Math.abs(y - numDrag[1]) }; draw(); });
 cv.addEventListener('pointerup', e => { if (!numDrag) return; e.stopImmediatePropagation(); numDrag = null; justDragged = true; setTimeout(() => justDragged = false, 60);
@@ -372,17 +372,18 @@ function numDir(fr, extra) { // +1 when yard numbers grow to the right on screen
   for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) { const a = pts[i], b = pts[j]; if (Math.abs(a.X - b.X) < 1) continue; const sameRow = a.near != null && b.near != null ? a.near === b.near : Math.abs(a.Y - b.Y) < 0.5; if (!sameRow) continue; return Math.sign((b.px - a.px) / (b.X - a.X)) || 1; }
   return 1; }
 function numSideOf(near, dir) { return near ? (dir > 0 ? 'R' : 'L') : (dir > 0 ? 'L' : 'R'); } // camera on the near sideline: facing the way the numbers grow, the near side is the kicker's right
-function resolveNumSides(fr) { const dir = numDir(fr); (fr.nums || []).forEach(b => { if (b.near == null) return; const side = numSideOf(b.near, dir); if (side === b.side) return; const oldY = numY(b.side); (fr.cal || []).forEach(p => { if (p.num && Math.abs(p.X - b.X) < 0.05 && Math.abs(p.Y - oldY) < 0.05) p.Y = numY(side); }); b.side = side; }); }
-$('npAdd').onclick = () => { const X0 = yardX($('npY').value), near = $('npS').value === 'near', fr0 = S.frames[cur] || {}, bx = numBox, dir = bx && X0 != null ? numDir({ cal: (fr0.cal || []).map(p => ({ ...p, near: p.num ? (fr0.nums || []).some(b => b.X === p.X && numY(b.side) === p.Y && b.near) : undefined })) }, { X: X0, px: bx.x + bx.w / 2, near }) : 1, X = X0, side = numSideOf(near, dir); if (X == null || X < 5 || X > 95) { toast('Type the number like DVSport: −30, +20 or 50'); return; } const b = numBox; if (!b) return;
+function resolveNumSides(fr) { const dir = numDir(fr); (fr.nums || []).forEach(b => { if (b.near == null || b.side === 'C') return; const side = numSideOf(b.near, dir); if (side === b.side) return; const oldY = numY(b.side); (fr.cal || []).forEach(p => { if (p.num && Math.abs(p.X - b.X) < 0.05 && Math.abs(p.Y - oldY) < 0.05) p.Y = numY(side); }); b.side = side; }); }
+$('npAdd').onclick = () => { const logo = $('npS').value === 'logo', X0 = logo ? 50 : yardX($('npY').value), near = $('npS').value === 'near', fr0 = S.frames[cur] || {}, bx = numBox, dir = bx && X0 != null ? numDir({ cal: (fr0.cal || []).map(p => ({ ...p, near: p.num ? (fr0.nums || []).some(b => b.X === p.X && numY(b.side) === p.Y && b.near) : undefined })) }, { X: X0, px: bx.x + bx.w / 2, near }) : 1, X = X0, side = logo ? 'C' : numSideOf(near, dir); if (X == null || X < 5 || X > 95) { toast('Type the number like DVSport: −30, +20 or 50'); return; } const b = numBox; if (!b) return;
   push(); const fr = S.frames[cur] = S.frames[cur] || {}, Y = numY(side), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
   fr.nums = (fr.nums || []).filter(q => !(q.X === X && q.side === side)); fr.nums.push({ X, side, near, cx, cy, w: b.w, h: b.h });
   fr.cal = (fr.cal || []).filter(q => !(q.auto) && !(Math.abs(q.X - X) < 0.05 && Math.abs(q.Y - Y) < 0.05)); fr.cal.push({ px: cx, py: cy, X, Y, num: true }); delete fr.noCal; resolveNumSides(fr);
   for (const k in camCache) delete camCache[k]; $('numPop').hidden = true; numBox = null; const n = fr.cal.length;
-  toast(n >= 4 ? `Number ${$('npY').value} added — ${n} points, this frame is calibrated. Press Follow and the numbers carry it through the pan.` : `Number ${$('npY').value} added (${n} of 4 points). Box another number or click a hash.`); render(); };
+  const what = logo ? 'Midfield logo' : `Number ${$('npY').value}`; toast(n >= 4 ? `${what} added — ${n} points, this frame is calibrated. Press Follow and the numbers carry it through the pan.` : `${what} added (${n} of 4 points). Box another number or click a hash.`); render(); };
+$('npS').onchange = () => { $('npY').disabled = $('npS').value === 'logo'; };
 $('npY').onkeydown = e => { if (e.key === 'Enter') $('npAdd').click(); if (e.key === 'Escape') $('npX').click(); };
 function drawNums() { const fr = S.frames[cur] || {}; ctx.save(); ctx.lineWidth = 2;
   const box = (b, col, lab) => { const [x0, y0] = toScr(b.cx - b.w / 2, b.cy - b.h / 2), [x1, y1] = toScr(b.cx + b.w / 2, b.cy + b.h / 2); ctx.strokeStyle = col; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); if (lab) { ctx.fillStyle = col; ctx.font = '600 12px system-ui'; ctx.fillText(lab, x0, y0 - 3); } };
-  (fr.nums || []).forEach(b => box(b, '#ffe600', fmtYd(b.X) + ' ' + b.side)); (fr.numT || []).forEach(b => box(b, 'rgba(255,230,0,.55)', fmtYd(b.X)));
+  (fr.nums || []).forEach(b => box(b, '#ffe600', b.side === 'C' ? 'logo (50, middle)' : fmtYd(b.X) + ' ' + (b.near ? 'near' : 'far'))); (fr.numT || []).forEach(b => box(b, 'rgba(255,230,0,.55)', fmtYd(b.X)));
   if (numBox) { const [x0, y0] = toScr(numBox.x, numBox.y), [x1, y1] = toScr(numBox.x + numBox.w, numBox.y + numBox.h); ctx.setLineDash([5, 3]); ctx.strokeStyle = '#ffe600'; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); }
   ctx.restore(); }
 cv.addEventListener('pointerdown', e => { if (live && live.view === 'preview') return; if (e.button === 1 || e.button === 2 || e.shiftKey) { drag = { x: e.clientX, y: e.clientY, ox, oy, moved: false }; cv.setPointerCapture(e.pointerId); e.preventDefault(); } });
@@ -1441,7 +1442,7 @@ function fpsCheck() {
 }
 // a frame whose clicks only fit a mirror image of the field: left and right got swapped (usually the numbers' side or the hash)
 function mirroredFrames() { const out = []; for (const [k, fr] of Object.entries(S.frames)) { const c = fr.cal; if (!c || c.length < 4 || c.every(p => p.auto) || c.some(p => p.inh)) continue; const own = c.filter(p => !p.auto); if (own.length < 4) continue; let H; try { H = hOf(own); } catch (e) { continue; } if (H && !orientOK(H, own[0].X, own[0].Y)) out.push(+k); } return out.sort((a, b) => a - b); }
-function swapSides(f) { const fr = S.frames[f]; if (!fr) return; push(); (fr.cal || []).forEach(p => { if (!p.auto) p.Y = Math.round((160 / 3 - p.Y) * 1000) / 1000; }); (fr.nums || []).forEach(b => b.side = b.side === 'L' ? 'R' : 'L'); delete fr.noCal; for (const k in camCache) delete camCache[k]; render(); toast(`Swapped left and right on frame ${f}. Press Follow again so the change carries through.`); }
+function swapSides(f) { const fr = S.frames[f]; if (!fr) return; push(); (fr.cal || []).forEach(p => { if (!p.auto) p.Y = Math.round((160 / 3 - p.Y) * 1000) / 1000; }); (fr.nums || []).forEach(b => { if (b.side !== 'C') b.side = b.side === 'L' ? 'R' : 'L'; }); delete fr.noCal; for (const k in camCache) delete camCache[k]; render(); toast(`Swapped left and right on frame ${f}. Press Follow again so the change carries through.`); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-swapf]'), g = e.target.closest('[data-gof]'); if (b) swapSides(+b.dataset.swapf); if (g) seek(+g.dataset.gof).then(render); });
 function todo() {
   const t = [];
