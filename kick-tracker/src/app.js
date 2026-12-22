@@ -154,7 +154,7 @@ async function followCam(start, quiet, tasksIn) {
     // measure each frame against a fixed reference frame (the anchor), so a still camera adds no drift at all;
     // move the anchor forward only once the camera has really moved
     await seek(s0); let lastLock = s0, gA = gray(), smA = smallGray(img || vid), calA = frameCal(s0).map(p => ({ ...p })), base = s0, cal = calA, guess = [0, 0], age = 0, prevG = gA, prevCal = calA; const nums = numsStart(s0, gA); let numT = null, Hprev = idH(), Vel = null; const nrm = P => P.map(v => v / P[8]);
-    for (let f = s0 + dir; f >= A && f <= B && tracking; f += dir) {
+    for (let f = s0 + dir; f >= A && f <= B && tracking && (tasks[ti].until == null || (dir > 0 ? f <= tasks[ti].until : f >= tasks[ti].until)); f += dir) {
       await seek(f); const g = gray(), sm = smallGray(img || vid);
       const Hp = Vel ? nrm(KM.mul(Vel, Hprev)) : null;
       let mv = smA && similar(smA, sm) > 0.997 ? { H: idH(), tx: 0, ty: 0 } : (Hp && camMotion(gA, g, { H: Hp })) || camMotion(gA, g, guess);
@@ -571,7 +571,7 @@ cv.addEventListener('click', e => {
   if (sp) { px = sp.x; py = sp.y; if (sp.X != null) { $('pY').value = fmtYd(sp.X).replace('−', '-'); $('pL').value = String(sp.Y); } }
   if (mode === 'cal') { pend = { px, py }; const p = $('pop'); p.hidden = false; p.style.left = Math.min(e.clientX + 12, innerWidth - 265) + 'px'; p.style.top = Math.min(e.clientY + 12, innerHeight - 170) + 'px'; $('pY').focus(); $('pY').select(); return; }
   push();
-  if (mode === 'ball') { (S.frames[cur] = S.frames[cur] || {}).ball = { px, py }; if (!doubt) learn('ball', px, py); render(); return; }
+  if (mode === 'ball') { (S.frames[cur] = S.frames[cur] || {}).ball = { px, py }; if (!doubt) learn('ball', px, py); if (QK.on && QK.adv && seg(cur) === 0) { const n = qkBallCount(); if (n >= QK.n) { QK.adv = false; render(); qkDraw(); toast(`Ball done (${n} clicks) — next: ${S.kType === 'FG' ? 'the posts' : 'where it lands'}`); return; } seek(Math.min(segRange(0)[1], cur + qkStep())).then(() => { render(); toast(`Click the ball (${n} of ${QK.n})`); }); return; } render(); return; }
   if ($('markSel').value === 'skel') { const nj = nextJoint(cur); if (!nj) { hist.pop(); toast('All joints are marked on this frame — Delete removes the one under the mouse'); return; } S.skel = S.skel || {}; (S.skel[cur] = S.skel[cur] || {})[nj[0]] = [px, py]; render(); return; }
   const k = $('markSel').value; if (k === 'snapBall') learn('snap', px, py); if (k === 'strike') { (S.frames[cur] = S.frames[cur] || {}).ball = { px, py }; learn('ball', px, py); } if (k === 'step') S.steps.push({ f: cur, px, py }); else S.marks[k] = { f: cur, px, py };
   // advance to the next unset mark
@@ -1172,6 +1172,40 @@ function gfRemove(i) { const q = gfPairs()[i]; if (!q) return; if (GF.pat !== 's
 $('gfList').onclick = e => { const del = e.target.closest('[data-gfdel]'); if (del) { gfRemove(+del.dataset.gfdel); return; } const b = e.target.closest('[data-gfopen]'); if (b) gfOpen(+b.dataset.gfopen); };
 const gfCurIdx = () => { const P = gfPairs(), k = S.gf && S.gf.key; const j = P.findIndex(q => gfKey(q) === k); return j >= 0 ? j : (S.gf ? S.gf.i : -1); };
 $('gfPrev').onclick = () => { if (S.gf && GF.wide) gfOpen(gfCurIdx() - 1); else $('gfBtn').click(); }; $('gfNext').onclick = () => { if (S.gf && GF.wide) gfOpen(gfCurIdx() + 1); else $('gfBtn').click(); };
+// ---------- Quick kick: the season numbers in a few minutes a kick — 4 keys, a quick calibration, ~7 ball clicks, the result, save & next ----------
+const QK = { on: false, adv: false, n: 7 };
+const qkStepSec = () => 0.05, qkStep = () => Math.max(1, Math.round((S.fps || 30) * qkStepSec()));
+function qkContact() { return evIn('contact', 0); }
+function qkBallCount() { const c = qkContact(); if (c == null) return 0; const [, b] = segRange(0); let n = 0; for (let f = c; f <= b; f++) if (S.frames[f] && S.frames[f].ball && camAt(f)) n++; return n; }
+function qkSteps() { const t = S.kType, c = qkContact(), st = [];
+  const ev = (k, key, label, help) => st.push({ id: k, label, done: evIn(k, 0) != null || [1, 2, 3].some(g => evIn(k, g) != null), help, go: () => { setMode('mark'); toast(help); } });
+  if (t !== 'KO') ev('snap', 'S', 'Snap', 'Step to the frame the ball leaves the snapper\'s hands and press S');
+  if (t !== 'KO') ev('catch', 'H', t === 'P' ? 'Catch' : 'Hold', `Step to the frame the ball hits the ${t === 'P' ? 'punter\'s' : 'holder\'s'} hands and press H`);
+  st.push({ id: 'contact', label: 'Contact', done: c != null, help: 'Wide angle: step to the frame the foot hits the ball and press K', go: async () => { await seek(Math.min(cur, segRange(0)[1])); setMode('mark'); toast('Wide angle: step to the frame the foot hits the ball and press K'); } });
+  st.push({ id: 'cal', label: 'Field', done: c != null && !!camAt(c), help: 'On the contact frame press A (or Auto), check the yard lines, press Enter. If it misses, box 2–4 numbers with N.', go: async () => { if (c == null) return; await seek(c); setMode('cal'); $('autoBtn').click(); } });
+  st.push({ id: 'ball', label: `Ball ×${QK.n}`, done: qkBallCount() >= QK.n, help: `Click the ball — the tracker steps ahead ${qkStepSec() * 1000} ms after each click (${QK.n} clicks)`, go: () => qkBallStart() });
+  if (t === 'FG') st.push({ id: 'posts', label: 'Posts', done: !!(S.marks.postBall && S.marks.postL && S.marks.postR), help: 'End zone angle: on the frame the ball reaches the posts, click the left upright, the right upright, then the ball', go: async () => { const [a] = segRange(Math.min(1, (S.cuts || []).length)); if (seg(cur) === 0 && (S.cuts || []).length) await seek(a + Math.round((S.fps || 30) * 1.6)); setMode('mark'); $('markSel').value = 'postL'; toast('Click the left upright, the right upright, then the ball where it crosses'); } });
+  else st.push({ id: 'land', label: t === 'KO' ? 'Lands' : 'Lands / caught', done: !!S.marks.landB || evIn('land', 0) != null, help: 'Wide angle: on the frame it lands or is caught, click where (or press L)', go: () => { setMode('mark'); if ([...$('markSel').options].some(o => o.value === 'landB')) $('markSel').value = 'landB'; toast('Step to the frame it lands or is caught and click the spot'); } });
+  return st; }
+async function qkBallStart() { const c = qkContact(); if (c == null) { toast('Set contact first (K)'); return; } if (!camAt(c)) { toast('Calibrate the contact frame first'); return; }
+  // follow the camera only for the moment after contact — seconds, and far less to go wrong than following the whole play
+  const until = Math.min(segRange(0)[1], c + Math.round((S.fps || 30) * (QK.n * qkStepSec() + 0.2)));
+  let need = false; for (let f = c + 1; f <= until; f++) if (!camAt(f) || camAt(f).kind === 'still') { need = true; break; }
+  if (need) { toast('Following the camera for the first half-second…'); await followCam(c, true, [{ start: c, dir: 1, until }]); }
+  QK.adv = true; setMode('ball'); const f = Object.keys(S.frames).map(Number).filter(f => f > c && S.frames[f].ball && seg(f) === 0).pop(); await seek(Math.min(until, (f ?? c) + qkStep())); render(); toast(`Click the ball (${qkBallCount()} of ${QK.n})`); }
+function qkDraw() { const bar = $('qkBar'); bar.hidden = !QK.on; if (!QK.on) return; if (document.activeElement !== $('qkLos')) $('qkLos').value = S.los; { const hs = $('hash'), opts = [...hs.options].map(o => o.value); const v = hs.value; $('qkHash').innerHTML = [...hs.options].map(o => `<option value="${o.value}">${o.text}</option>`).join(''); $('qkHash').value = v; } const st = qkSteps(), next = st.find(s => !s.done), P = GF.wide ? gfPairs() : [], i = S.gf ? gfCurIdx() : -1;
+  $('qkSteps').innerHTML = st.map((s, k) => `<button data-qk="${k}" class="${s.done ? 'done' : s === next ? 'next' : ''}">${s.done ? '✓ ' : ''}${s.label}</button>`).join('');
+  $('qkHelp').textContent = next ? next.help : 'All set — check the result and press Save & next.'; $('qkPlay').textContent = i >= 0 ? `Play ${i + 1} of ${P.length}` : '';
+  $('qkSave').classList.toggle('primary', !next); }
+async function qkSave() { if (!SRC) return; const cands = await KLIB.strikeCands().catch(() => []); const kick = $('qkKicker').value.trim(); if (kick) { S.kicker = kick; rememberPlayer('kicker', kick); }
+  const k = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: `${S.video || GF.wide && GF.wide.name || 'Kick'}${S.gf ? ` · play ${gfCurIdx() + 1}` : ''} · ${$('kType').selectedOptions[0].text} · LOS ${S.los}`, kicker: kick, snapper: S.snapper || '', holder: S.holder || '', game: $('qkGame').value.trim(), result: $('qkResult').value, when: new Date().toISOString(), pics: cands.slice(0, 1).map(c => ({ kind: c.kind, src: c.src })), quick: true, ...KLIB.kickData() };
+  if (!(await KLIB.libPut([k]))) return; loadLibK(); KLIB.libKeepClip(k); QK.saved = (QK.saved || 0) + 1; toast(`Saved (${QK.saved} this session). Opening the next play…`); $('qkResult').value = '';
+  if (S.gf && GF.wide) { const j = gfCurIdx() + 1; if (j < gfPairs().length) { await gfOpen(j); QK.adv = false; qkDraw(); } else toast('That was the last play in this film.'); } }
+$('qkBtn').onclick = () => { QK.on = !QK.on; $('qkBtn').classList.toggle('on', QK.on); if (QK.on) { $('qkKicker').value = $('qkKicker').value || S.kicker || ''; } qkDraw(); };
+$('qkSteps').onclick = e => { const b = e.target.closest('[data-qk]'); if (b) qkSteps()[+b.dataset.qk].go(); };
+$('qkLos').oninput = () => { $('los').value = $('qkLos').value; $('los').dispatchEvent(new Event('input', { bubbles: true })); $('los').dispatchEvent(new Event('change', { bubbles: true })); };
+$('qkHash').onchange = () => { $('hash').value = $('qkHash').value; $('hash').dispatchEvent(new Event('change', { bubbles: true })); $('hash').dispatchEvent(new Event('input', { bubbles: true })); };
+$('qkSave').onclick = () => qkSave(); $('qkSkip').onclick = async () => { if (S.gf && GF.wide) { const j = gfCurIdx() + 1; if (j < gfPairs().length) await gfOpen(j); } };
 $('track').onclick = async () => {
   const f0 = cur, b0 = S.frames[f0] && S.frames[f0].ball; if (!b0) { toast('Switch to Ball and click the ball on this frame first'); return; }
   push(); tracking = true; $('track').hidden = true; $('stopT').hidden = false;
@@ -1238,8 +1272,8 @@ function evPanel() {
 $('evs').onclick = async e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.set) { push(); const g = seg(cur); (S.evs[g] = S.evs[g] || {})[b.dataset.set] = cur; (S.evSrc = S.evSrc || {})[g + ':' + b.dataset.set] = 'set'; render(); } if (b.dataset.go) { await seek(evIn(b.dataset.go, seg(cur))); render(); } };
 
 // ---------- the launch model: measure the first stretch of flight, fly it forward with drag, check it against where the ball really went ----------
-const K_TYPICAL = 0.0082; let LIBK = {}; // learned drag per kicker, from kicks that had an end check
-async function loadLibK() { try { const L = await libGet(), by = {}; L.forEach(k => { const n = k.num || {}; if (n.kSrc === 'check' && n.kDrag > 0) (by[k.kicker || ''] = by[k.kicker || ''] || []).push(n.kDrag); }); LIBK = {}; for (const [w, a] of Object.entries(by)) { a.sort((x, y) => x - y); LIBK[w] = { k: a[a.length >> 1], n: a.length }; } } catch (e) {} }
+const K_TYPICAL = 0.0082; let LIBK = {}; const KLIB = {}; // the library's functions, reachable from outside its block // learned drag per kicker, from kicks that had an end check
+async function loadLibK() { try { const L = await KLIB.libGet(), by = {}; L.forEach(k => { const n = k.num || {}; if (n.kSrc === 'check' && n.kDrag > 0) (by[k.kicker || ''] = by[k.kicker || ''] || []).push(n.kDrag); }); LIBK = {}; for (const [w, a] of Object.entries(by)) { a.sort((x, y) => x - y); LIBK[w] = { k: a[a.length >> 1], n: a.length }; } } catch (e) {} }
 setTimeout(loadLibK, 500);
 let MODEL = { key: null, r: null };
 function modelFlight(pts, add) { const ft = v => (v * 3).toFixed(1) + ' ft';
@@ -1444,7 +1478,8 @@ function fpsCheck() {
 function mirroredFrames() { const out = []; for (const [k, fr] of Object.entries(S.frames)) { const c = fr.cal; if (!c || c.length < 4 || c.every(p => p.auto) || c.some(p => p.inh)) continue; const own = c.filter(p => !p.auto); if (own.length < 4) continue; let H; try { H = hOf(own); } catch (e) { continue; } if (H && !orientOK(H, own[0].X, own[0].Y)) out.push(+k); } return out.sort((a, b) => a - b); }
 function swapSides(f) { const fr = S.frames[f]; if (!fr) return; push(); (fr.cal || []).forEach(p => { if (!p.auto) p.Y = Math.round((160 / 3 - p.Y) * 1000) / 1000; }); (fr.nums || []).forEach(b => { if (b.side !== 'C') b.side = b.side === 'L' ? 'R' : 'L'; }); delete fr.noCal; for (const k in camCache) delete camCache[k]; render(); toast(`Swapped left and right on frame ${f}. Press Follow again so the change carries through.`); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-swapf]'), g = e.target.closest('[data-gof]'); if (b) swapSides(+b.dataset.swapf); if (g) seek(+g.dataset.gof).then(render); });
-function todo() {
+function todoQ() { try { qkDraw(); } catch (e) {} }
+function todo() { todoQ();
   const t = [];
   if (SRC && !Object.values(S.evs).some(e => e && e.contact != null)) t.push('<b>Measure → Ball as the foot hits it</b> on the contact frame. It sets Foot contact and starts ball tracking; the snap, catch and landing times fill in from those clicks too.');
   (S.clash || []).forEach(c => t.push(`<b>Calibrations don't match:</b> ${c}. A label one yard line off moves everything 5 yards.`));
@@ -1719,6 +1754,7 @@ window.kft3d = { picks: () => picks, sceneData: () => (SC = sceneData()), setT, 
 
 // ---------- kick library: strike pictures, snaps, steps, flights, body, numbers — a season's worth ----------
 {
+KLIB.libGet = (...a) => libGet(...a); KLIB.libPut = (...a) => libPut(...a); KLIB.strikeCands = (...a) => strikeCands(...a); KLIB.kickData = (...a) => kickData(...a); KLIB.libKeepClip = (...a) => libKeepClip(...a);
 const LK = 'kftLibrary';
 const col = (i, n) => n <= 6 ? ['#c8102e', '#1f6fd6', '#11865b', '#e08a00', '#7a3fd1', '#0aa3b5'][i] : `hsl(${Math.round(i * 137.5) % 360},70%,42%)`;
 // storage: IndexedDB (room for a season), falling back to localStorage
