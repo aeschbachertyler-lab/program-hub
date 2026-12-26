@@ -1045,7 +1045,9 @@ async function mp4Open(file) { if (typeof VideoDecoder === 'undefined' || typeof
   let off = 0, moov = null, ftyp = null; const size = file.size;
   while (off < size && !(moov && ftyp)) { const h = new DataView(await file.slice(off, off + 16).arrayBuffer()); let len = h.getUint32(0); const type = String.fromCharCode(h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7)); if (len === 1) len = Number(h.getBigUint64(8)); else if (len === 0) len = size - off; if (len < 8) return null; if (type === 'moov') moov = { off, len }; if (type === 'ftyp') ftyp = { off, len }; off += len; }
   if (!moov || !ftyp) return null; const mp = MP4Box.createFile(); let info = null; mp.onReady = i => info = i;
-  for (const b of [ftyp, moov]) { const ab = await file.slice(b.off, b.off + b.len).arrayBuffer(); ab.fileStart = b.off; mp.appendBuffer(ab); } mp.flush(); if (!info || !info.videoTracks.length) return null;
+  // small files (a kick clip) are read whole; for a film, the header and the index are read back to back, wherever the index sits
+  if (size < 64e6) { const ab = await file.arrayBuffer(); ab.fileStart = 0; mp.appendBuffer(ab); } else { const a1 = new Uint8Array(await file.slice(ftyp.off, ftyp.off + ftyp.len).arrayBuffer()), a2 = new Uint8Array(await file.slice(moov.off, moov.off + moov.len).arrayBuffer()), c = new Uint8Array(a1.length + a2.length); c.set(a1, 0); c.set(a2, a1.length); const ab = c.buffer; ab.fileStart = 0; mp.appendBuffer(ab); }
+  mp.flush(); if (!info || !info.videoTracks.length) return null;
   const vt = info.videoTracks[0], trak = mp.getTrackById(vt.id), e = trak.mdia.minf.stbl.stsd.entries[0], box = e.avcC || e.hvcC || e.vpcC || e.av1C; if (!box) return null;
   const ds = new DataStream(undefined, 0, DataStream.BIG_ENDIAN); box.write(ds); const M = { codec: vt.codec, w: vt.video.width, h: vt.video.height, description: new Uint8Array(ds.buffer, 8), samples: trak.samples, ts: vt.timescale };
   try { const sup = await VideoDecoder.isConfigSupported({ codec: M.codec, codedWidth: M.w, codedHeight: M.h, description: M.description }); if (!sup.supported) return null; } catch (err) { return null; }
@@ -1066,7 +1068,7 @@ async function gfExtractMP4(x, label, base, quiet) { const M = x.src.mp4, raw = 
   const fs = raw.map((r, i) => i ? gfSim(raw[i - 1], r) : 1), hardF = i => gfDark(raw[i - 1].sg) !== gfDark(raw[i].sg) || fs[i] < 0.5 || (fs[i] < 0.92 && (i < 2 || fs[i - 1] > fs[i] + 0.12) && (i + 1 >= fs.length || fs[i + 1] > fs[i] + 0.12));
   let a = 0, z = raw.length - 1; for (let i = 1; i < raw.length; i++) if (hardF(i) && raw[i].t <= x.p.ta + 1e-3) a = i; for (let i = raw.length - 1; i > a; i--) if (hardF(i) && raw[i].t > x.p.tb + 1e-3) z = i - 1;
   if (!quiet) toast(`${label}: finishing pictures…`); const blobs = await Promise.all(raw.slice(a, z + 1).map(r => r.blob)); raw.forEach((r, i) => { if (i < a || i > z) r.blob.catch(() => {}); });
-  return blobs.map((blob, j) => ({ t: (base + j) * 1000 / x.src.fps, blob, sg: raw[a + j].sg, k: base + j })); }
+  return blobs.map((blob, j) => ({ t: (base + j) * 1000 / x.src.fps, blob, sg: raw[a + j].sg, k: base + j, ft: raw[a + j].t })); }
 async function gfExtract(x, label, base, v = x.src.v, quiet = false) {
   if (x.src.mp4) { try { return await gfExtractMP4(x, label, base, quiet); } catch (e) { x.src.mp4 = null; if (!quiet) toast(`${label}: the fast reader couldn't decode this file (${e.message || e}) — using the slower way`); } } // play just this clip (from a little before to a little after) and keep every frame
   const raw = []; let rate = 1, frames = null;
@@ -1112,6 +1114,54 @@ async function gfOpen(i) { const P = gfPairs(), q = P[i]; if (!q || GF.busy) ret
     toast(`Play ${i + 1} of ${P.length}: ${wf.length} wide frames${tf.length ? ` + ${tf.length} tight` : ''}, every frame at ${S.fps} fps — exact timing. Trim each angle with Start here [ / End here ] inside that angle.`);
   } finally { GF.busy = false; if (S.gf && S.gf.i === i && i + 1 < P.length) setTimeout(() => gfFetch(i + 1, true), 300); } }
 
+// ---------- Claude storage: the library, each kick's clips and the play-by-play live in your Claude account, on every computer ----------
+const CLOUD = { db: null, assets: null, dl: null, on: false, games: [] };
+CLOUD.ready = (async () => { for (let i = 0; i < 40 && !(self.claude && self.claude.use); i++) await new Promise(r => setTimeout(r, 100)); if (!(self.claude && self.claude.use)) return false;
+  try { const [db, as, dl] = await Promise.all([self.claude.use('db'), self.claude.use('assets'), self.claude.use('downloads')]); CLOUD.db = db; CLOUD.assets = as; CLOUD.dl = dl; CLOUD.on = !!(db && as); } catch (e) { CLOUD.on = false; }
+  if (CLOUD.on) { document.body.classList.add('incloud'); try { await cloudGames(); } catch (e) {} try { await cloudMigrate(); } catch (e) {} try { qkDraw(); } catch (e) {} }
+  return CLOUD.on; })();
+const blobUrl = id => '/_blob/' + id;
+async function cloudUpload(blob, type) { const b = blob.type ? blob : new Blob([blob], { type }); const r = await CLOUD.assets.upload(b); return r.id; }
+async function cloudFetch(id) { const r = await fetch(blobUrl(id)); if (!r.ok) throw new Error('could not load a saved file (' + r.status + ')'); return r.blob(); }
+async function cloudGames() { const s = await CLOUD.db.collection('games').get(); CLOUD.games = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.date < b.date ? -1 : 1)); return CLOUD.games; }
+const seasonTags = () => { const y = new Date().getFullYear(), ys = [y - 1, y, y + 1]; return ys.flatMap(Y => ['Pre-season', 'In-season', 'Off-season'].map(p => `${Y} ${p}`)); };
+// kicks saved on this computer before the move go up once
+async function cloudMigrate() { let local = []; try { local = await KLIB.localGet(); } catch (e) { return; } if (!local.length) return; let done = {}; try { done = JSON.parse(localStorage.getItem('kftMoved') || '{}'); } catch (e) {}
+  const todo = local.filter(k => !done[k.id]); if (!todo.length) return; toast(`Moving ${todo.length} kick${todo.length > 1 ? 's' : ''} from this computer into your Claude library…`);
+  for (const k of todo) { try { await KLIB.libPut([k]); done[k.id] = 1; localStorage.setItem('kftMoved', JSON.stringify(done)); } catch (e) {} } toast(`Moved ${todo.length} kick${todo.length > 1 ? 's' : ''} into your Claude library — they're on every computer now.`); }
+// a kick's clip: the compressed pictures copied straight out of the film into a small MP4 (no re-encoding, nothing lost)
+function mp4MuxBlob(seg, t0, t1) { const S = seg.samples, ts = seg.ts; let i0 = -1, i1 = -1;
+  for (let i = 0; i < S.length; i++) { const c = S[i].cts / ts; if (c >= t0 - 1e-4 && c <= t1 + 1e-4) { if (i0 < 0 || i < i0) i0 = i; if (i > i1) i1 = i; } }
+  if (i0 < 0) return null; while (i0 > 0 && !S[i0].is_sync) i0--; i1 = Math.min(S.length - 1, i1 + 3);
+  const f = MP4Box.createFile(), desc = seg.description, rec = desc.buffer.slice(desc.byteOffset, desc.byteOffset + desc.byteLength), dur = S.slice(i0, i1 + 1).reduce((a, q) => a + q.duration, 0);
+  const id = f.addTrack({ type: seg.codec.split('.')[0], width: seg.w, height: seg.h, timescale: ts, duration: dur, media_duration: dur, avcDecoderConfigRecord: rec, nb_samples: i1 - i0 + 1 });
+  return seg.blob.arrayBuffer().then(ab => { const buf = new Uint8Array(ab), base = S[i0].cts, dl = []; let acc = 0; for (let i = i0; i <= i1; i++) { dl.push(acc); acc += S[i].duration; }
+    let shift = 0; for (let i = i0; i <= i1; i++) shift = Math.max(shift, dl[i - i0] - (S[i].cts - base));
+    for (let i = i0; i <= i1; i++) { const q = S[i]; f.addSample(id, buf.subarray(q.offset, q.offset + q.size), { duration: q.duration, dts: dl[i - i0], cts: q.cts - base + shift, is_sync: q.is_sync }); }
+    const out = f.getBuffer(); return { blob: new Blob([out.buffer || out], { type: 'video/mp4' }), t0: (base - shift) / ts }; }); }
+const CLIP_MAX = 30 * 1024 * 1024;
+async function playSegs() { if (!(S.gf && S.gf.key && GF.wide)) return null; const q = gfPairs().find(x => gfKey(x) === S.gf.key); if (!q) return null; let R = null; try { R = await storedPlay(q); } catch (e) {}
+  if (R && R.w) return { w: R.w, t: R.t };
+  if (q.w.src.mp4 && q.w.src.file) return { w: await segOf(q.w.src, q.w.p.lo - 0.05, q.w.p.hi + 0.05), t: q.t && q.t.src.mp4 ? await segOf(q.t.src, q.t.p.lo - 0.05, q.t.p.hi + 0.05) : null }; return null; }
+// upload the clips + every click for one library kick; returns a note for the user or null
+async function cloudKeepClip(k) { const cut = (S.cuts || [])[0] ?? total, segs = await playSegs().catch(() => null);
+  const angle = (a, b) => SRC.frames.slice(a, b).map(f => f.ft).filter(v => v != null);
+  const ftW = angle(0, cut), ftT = angle(cut, total), up = { stateId: await cloudUpload(new Blob([JSON.stringify({ S, ftW, ftT, cut, fps: S.fps })], { type: 'application/json' })) };
+  let note = null;
+  if (segs && ftW.length) { try { const mk = async (seg, ft) => { if (!seg || !ft.length) return null; const m = await mp4MuxBlob(seg, Math.min(...ft) - 0.001, Math.max(...ft) + 0.001); if (!m) return null; if (m.blob.size > CLIP_MAX) throw new Error(`a clip is ${(m.blob.size / 1048576).toFixed(0)} MB, over the 30 MB limit`); return { id: await cloudUpload(m.blob), t0: m.t0 }; };
+      const cw = await mk(segs.w, ftW), ct = await mk(segs.t, ftT); if (cw) { up.clipW = cw.id; up.clipW0 = cw.t0; } if (ct) { up.clipT = ct.id; up.clipT0 = ct.t0; } } catch (e) { note = 'Saved the numbers and clicks — the clip wasn\'t kept: ' + (e.message || e) + '.'; } }
+  else note = 'Saved the numbers and clicks. The clip is only kept for plays opened through Game film.';
+  await CLOUD.db.doc('kicks/' + k.id).update(up); return note; }
+async function cloudOpenKick(id) { const snap = await CLOUD.db.doc('kicks/' + id).get(); if (!snap.exists) { toast('That kick is no longer in the library.'); return; } const k = snap.data();
+  if (!k.stateId) { toast('This kick was saved without its clicks or clip.'); return; } $('mLib') && ($('mLib').hidden = true); toast('Opening the kick from your library…');
+  const st = JSON.parse(await (await cloudFetch(k.stateId)).text()); const frames = [];
+  // the clip's clock starts at its first picture; ft are times in the original film
+  const pull = async (cid, ft0, base, off) => { if (!cid || !ft0.length) return []; const ft = ft0.map(v => v - (off || 0)), blob = await cloudFetch(cid), M = await mp4Open(blob); if (!M) throw new Error('this browser cannot read the clip'); const want = new Set(ft.map(v => Math.round(v * 1000))), raw = [];
+    await mp4Frames(M, blob, Math.min(...ft) - 0.002, Math.max(...ft) + 0.002, (f, t) => { const key = Math.round(t * 1000); if (!want.has(key) && ![-1, 1].some(d => want.has(key + d))) { f.close(); return; } ENC.inflight++; const r = { t }; r.blob = createImageBitmap(f).then(b => { f.close(); return encFrame(b); }).finally(() => ENC.inflight--); raw.push(r); });
+    raw.sort((a, b) => a.t - b.t); const blobs = await Promise.all(raw.map(r => r.blob)); return blobs.map((blob, j) => ({ t: (base + j) * 1000 / (st.fps || 30), blob, ft: raw[j].t + (off || 0), k: base + j })); };
+  const wf = await pull(k.clipW, st.ftW || [], 0, k.clipW0), tf = await pull(k.clipT, st.ftT || [], wf.length + 2, k.clipT0);
+  if (!wf.length) { toast('The clip for this kick could not be read.'); return; }
+  await loadClip(wf.concat(tf), k.name); S = st.S; if (tf.length) S.cuts = [wf.length]; S.fpsSure = true; trimHist = []; for (const kk in camCache) delete camCache[kk]; bindAll(); await seek(0); render(); toast(`Opened "${k.name}" from your library.`); }
 // ---------- the film lives in the site: after one read, every play's wide and tight are copied out of the film and kept in this browser ----------
 const FDB = { db: null, t: null };
 const fdb = () => FDB.db || (FDB.db = new Promise((res, rej) => { const r = indexedDB.open('kftFilm', 2); r.onupgradeneeded = () => { const d = r.result; ['films', 'plays', 'clips'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' }); }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
@@ -1149,7 +1199,7 @@ async function filmDelete(id) { const keys = (await ftx('plays', 'readonly', st 
 async function gfDrawSaved() { const L = await filmList(), box = $('gfSaved'); if (!L.length) { box.innerHTML = ''; return; }
   let used = ''; try { const e = await navigator.storage.estimate(); used = ` · ${(e.usage / 1e9).toFixed(1)} GB used of ${(e.quota / 1e9).toFixed(0)} GB available`; } catch (e) {}
   box.innerHTML = `<div style="font-size:12px;font-weight:600;color:#555;margin:4px 0">SAVED FILMS${used}</div>` + L.sort((a, b) => b.at - a.at).map(R => `<div class="gfrow"><b style="width:auto;text-align:left;flex:1">${R.name}</b><span style="font-size:12px;color:#555">${R.nPlays || '?'} plays · saved ${new Date(R.at).toLocaleDateString()}</span><button class="primary" data-filmopen="${R.id}">Open</button><button data-filmdel="${R.id}">Delete</button></div>`).join(''); }
-$('gfSaved').onclick = e => { const o = e.target.closest('[data-filmopen]'), d = e.target.closest('[data-filmdel]'); if (o) filmOpen(o.dataset.filmopen); if (d && confirm('Delete this film and all its saved plays from the site? Your library kicks stay.')) filmDelete(d.dataset.filmdel); };
+$('gfSaved').onclick = e => { const o = e.target.closest('[data-filmopen]'), d = e.target.closest('[data-filmdel]'); if (o) filmOpen(o.dataset.filmopen); if (d) { if (d.dataset.sure) filmDelete(d.dataset.filmdel); else { d.dataset.sure = '1'; d.textContent = 'Sure? Delete film'; setTimeout(() => { delete d.dataset.sure; d.textContent = 'Delete'; }, 4000); } } };
 // a stored play, read back out of the site
 async function storedPlay(q) { const F = GF.wide; const R = await ftx('plays', 'readonly', st => st.get(filmId(F) + '|' + gfKey(q))); return R; }
 $('gfBtn').onclick = () => { $('mGF').hidden = false; gfDraw(); gfDrawSaved(); };
@@ -1159,7 +1209,7 @@ $('gfTight').onchange = e => { const f = e.target.files[0]; e.target.value = '';
 $('gfPat').onchange = () => { GF.pat = $('gfPat').value; GF.off = 0; GF.saved = {}; if (GF.wide) { GF.wide.clips.forEach(c => { delete c.manual; }); gfAutoRoles(GF.wide); } gfDraw(); };
 $('gfMinus').onclick = () => { if (GF.pat !== 'sep' && GF.off <= 0) return; GF.off--; GF.saved = {}; gfDraw(); }; $('gfPlus').onclick = () => { GF.off++; GF.saved = {}; gfDraw(); };
 $('gfRep').onclick = () => { if (!GF.report) return; const F = GF.wide, rep = { ...GF.report, pattern: GF.pat, clips: F ? F.clips.map(c => ({ ta: +c.ta.toFixed(2), tb: +c.tb.toFixed(2), role: c.role, kind: c.cutKind, gr: +(c.gr || 0).toFixed(3), cutSim: +(c.cutSim || 0).toFixed(3) })) : [] };
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(rep)], { type: 'application/json' })); a.download = `Film report ${(GF.report.file || 'film').replace(/\.[^.]+$/, '')}.json`; a.click(); };
+  dl(`Film report ${(GF.report.file || 'film').replace(/\.[^.]+$/, '')}.json`, new Blob([JSON.stringify(rep)], { type: 'application/json' })); };
 $('gfEdit').onclick = () => { $('gfClips').hidden = !$('gfClips').hidden; GF.splitAt = null; gfDraw(); };
 $('gfClips').onchange = e => { const sel = e.target.closest('[data-gfrole]'); if (!sel) return; const c = GF.wide.clips[+sel.dataset.gfrole]; c.role = sel.value; c.manual = true; gfAutoRoles(GF.wide); GF.saved = {}; gfDraw(); };
 $('gfClips').onclick = e => { const F = GF.wide; if (!F) return; const j = e.target.closest('[data-gfjoin]'), sp = e.target.closest('[data-gfsplit]'), cut = e.target.closest('[data-gfcut]');
@@ -1198,10 +1248,29 @@ function qkDraw() { const bar = $('qkBar'); bar.hidden = !QK.on; if (!QK.on) ret
   $('qkHelp').textContent = next ? next.help : 'All set — check the result and press Save & next.'; $('qkPlay').textContent = i >= 0 ? `Play ${i + 1} of ${P.length}` : '';
   $('qkSave').classList.toggle('primary', !next); }
 async function qkSave() { if (!SRC) return; const cands = await KLIB.strikeCands().catch(() => []); const kick = $('qkKicker').value.trim(); if (kick) { S.kicker = kick; rememberPlayer('kicker', kick); }
-  const k = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: `${S.video || GF.wide && GF.wide.name || 'Kick'}${S.gf ? ` · play ${gfCurIdx() + 1}` : ''} · ${$('kType').selectedOptions[0].text} · LOS ${S.los}`, kicker: kick, snapper: S.snapper || '', holder: S.holder || '', game: $('qkGame').value.trim(), result: $('qkResult').value, when: new Date().toISOString(), pics: cands.slice(0, 1).map(c => ({ kind: c.kind, src: c.src })), quick: true, ...KLIB.kickData() };
-  if (!(await KLIB.libPut([k]))) return; loadLibK(); KLIB.libKeepClip(k); QK.saved = (QK.saved || 0) + 1; toast(`Saved (${QK.saved} this session). Opening the next play…`); $('qkResult').value = '';
-  if (S.gf && GF.wide) { const j = gfCurIdx() + 1; if (j < gfPairs().length) { await gfOpen(j); QK.adv = false; qkDraw(); } else toast('That was the last play in this film.'); } }
-$('qkBtn').onclick = () => { QK.on = !QK.on; $('qkBtn').classList.toggle('on', QK.on); if (QK.on) { $('qkKicker').value = $('qkKicker').value || S.kicker || ''; } qkDraw(); };
+  const k = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: PBPQ.cur && qkGame() ? `${PBPQ.cur.date.slice(5).replace('-', '/')} ${$('qkGame').value} · ${KIND[qkGame().kicks.find(x => x.n === PBPQ.cur.n).kind]} ${S.los} · Q${PBPQ.cur.q} ${PBPQ.cur.clock}` : `${S.gf && GF.wide ? GF.wide.name + ' · play ' + (gfCurIdx() + 1) : S.video || 'Kick'} · ${$('kType').selectedOptions[0].text} · LOS ${S.los}`, kicker: kick, snapper: S.snapper || '', holder: S.holder || '', game: $('qkGame').value.trim(), result: $('qkResult').value, when: new Date().toISOString(), pics: cands.slice(0, 1).map(c => ({ kind: c.kind, src: c.src })), quick: true, ...KLIB.kickData(), seasonTag: $('qkSeason').value, season: ($('qkSeason').value || '').split(' ')[0], phase: ($('qkSeason').value || '').split(' ').slice(1).join(' '), pbp: PBPQ.cur && qkGame() && PBPQ.cur.game === qkGame().id ? PBPQ.cur : null };
+  if (!(await KLIB.libPut([k]))) return; loadLibK(); toast('Saving the clip and clicks…'); const note = await KLIB.libKeepClip(k); if (k.pbp) PBPQ.used.add(k.pbp.game + ':' + k.pbp.n); PBPQ.cur = null; QK.saved = (QK.saved || 0) + 1; toast(note ? `Saved (${QK.saved} this session). ${note}` : `Saved with its clip (${QK.saved} this session). Opening the next play…`); $('qkResult').value = ''; qkPlaysFill();
+  if (S.gf && GF.wide) { const j = gfCurIdx() + 1; if (j < gfPairs().length) { await gfOpen(j); QK.adv = false; qkNextPlay(); qkDraw(); } else toast('That was the last play in this film.'); } }
+// ---------- play-by-play in Quick kick: pick the game, and each clip is matched to our kick from the official play-by-play ----------
+const KIND = { KO: 'Kickoff', P: 'Punt', FG: 'FG', PAT: 'PAT' };
+const PBPQ = { used: new Set() };
+function qkSeasonFill() { const sel = $('qkSeason'), v = sel.value || localStorage.getItem('kftSeason') || `${new Date().getFullYear()} In-season`; const tags = seasonTags(); if (!tags.includes(v)) tags.push(v); sel.innerHTML = tags.map(t => `<option>${esc(t)}</option>`).join(''); sel.value = v; }
+function qkGame() { return CLOUD.games.find(g => g.id === $('qkGameSel').value) || null; }
+async function qkUsedRefresh() { PBPQ.used = new Set(); try { (await KLIB.libGet()).forEach(k => { if (k.pbp) PBPQ.used.add(k.pbp.game + ':' + k.pbp.n); }); } catch (e) {} }
+function qkGamesFill() { const sel = $('qkGameSel'), v = sel.value; sel.innerHTML = '<option value="">— pick the game —</option>' + CLOUD.games.map(g => `<option value="${esc(g.id)}">${esc(g.date.slice(5).replace('-', '/'))} ${g.ha === 'away' ? '@' : 'vs'} ${esc(g.opp)}</option>`).join(''); sel.value = v; $('qkPbp').hidden = !CLOUD.games.length; }
+function qkPlaysFill() { const g = qkGame(), sel = $('qkPlaySel'), v = sel.value; if (!g) { sel.innerHTML = '<option value="">—</option>'; return; }
+  sel.innerHTML = '<option value="">— which kick —</option>' + g.kicks.map(k => `<option value="${k.n}">${PBPQ.used.has(g.id + ':' + k.n) ? '✓ ' : ''}${k.n}. Q${k.q} ${esc(k.clock || '')} · ${KIND[k.kind]} ${esc(k.los)} · ${esc((k.kicker || '').replace(/^#\d+ /, ''))}${k.dist ? ' · ' + k.dist : ''} · ${esc(k.result)}</option>`).join(''); sel.value = v; }
+function qkApplyPlay(n) { const g = qkGame(); if (!g) return; const k = g.kicks.find(x => x.n === +n); if (!k) return; push();
+  S.kType = k.kind === 'PAT' ? 'FG' : k.kind; if (k.los) S.los = k.los; const nm = s => (s || '').replace(/^#\d+ /, ''); if (k.kicker) S.kicker = nm(k.kicker); if (k.holder) S.holder = nm(k.holder); if (k.snapper) S.snapper = nm(k.snapper);
+  $('qkKicker').value = S.kicker || ''; $('qkGame').value = `${g.ha === 'away' ? '@' : 'vs'} ${g.opp}`; const r = /^Returned/.test(k.result) ? 'Returned' : k.result, rs = $('qkResult'); if (![...rs.options].some(o => o.value === r)) rs.insertAdjacentHTML('beforeend', `<option>${esc(r)}</option>`); rs.value = r;
+  if (g.season) { const tag = `${g.season} ${g.phase || 'In-season'}`; qkSeasonFill(); if (![...$('qkSeason').options].some(o => o.value === tag)) $('qkSeason').insertAdjacentHTML('beforeend', `<option>${esc(tag)}</option>`); $('qkSeason').value = tag; localStorage.setItem('kftSeason', tag); }
+  PBPQ.cur = { game: g.id, n: k.n, text: k.text, q: k.q, clock: k.clock, dist: k.dist, result: k.result, opp: g.opp, date: g.date }; bindAll(); render(); qkDraw(); }
+// the next of our kicks not yet saved — the film's plays come in game order
+function qkNextPlay() { const g = qkGame(); if (!g) return; const k = g.kicks.find(x => !PBPQ.used.has(g.id + ':' + x.n)); if (k) { $('qkPlaySel').value = String(k.n); qkApplyPlay(k.n); } }
+$('qkSeason').onchange = () => localStorage.setItem('kftSeason', $('qkSeason').value);
+$('qkGameSel').onchange = async () => { await qkUsedRefresh(); qkPlaysFill(); qkNextPlay(); const g = qkGame(); if (g && GF.wide) { const n = gfPairs().length; $('qkHelp').textContent = `${g.opp}: ${g.kicks.length} of our kicks in the play-by-play; the film has ${n} plays.${n !== g.kicks.length ? ' Remove their kicks (or fix the clips) in Game film so they line up.' : ' They line up one to one.'}`; } };
+$('qkPlaySel').onchange = () => qkApplyPlay($('qkPlaySel').value);
+$('qkBtn').onclick = async () => { QK.on = !QK.on; $('qkBtn').classList.toggle('on', QK.on); if (QK.on) { $('qkKicker').value = $('qkKicker').value || S.kicker || ''; qkSeasonFill(); qkGamesFill(); await qkUsedRefresh(); qkPlaysFill(); } qkDraw(); };
 $('qkSteps').onclick = e => { const b = e.target.closest('[data-qk]'); if (b) qkSteps()[+b.dataset.qk].go(); };
 $('qkLos').oninput = () => { $('los').value = $('qkLos').value; $('los').dispatchEvent(new Event('input', { bubbles: true })); $('los').dispatchEvent(new Event('change', { bubbles: true })); };
 $('qkHash').onchange = () => { $('hash').value = $('qkHash').value; $('hash').dispatchEvent(new Event('change', { bubbles: true })); $('hash').dispatchEvent(new Event('input', { bubbles: true })); };
@@ -1580,7 +1649,7 @@ bindAll();
 // ---------- export / sessions ----------
 const resText = () => [['Video', S.video], ['Kick', $('kType').selectedOptions[0].text], ['LOS', S.los], ...lastRes.map(r => [r.label, (r.val || '') + (r.val ? (r.m ? '' : ' (est.)') : '')])];
 $('copyR').onclick = async () => { const t = resText().map(r => r.join('\t')).join('\n'); try { await navigator.clipboard.writeText(t); toast('Results copied'); } catch { toast('Copy blocked — use Download CSV'); } };
-const dl = (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+const dl = (name, blob) => { if (CLOUD.dl) { CLOUD.dl.save({ filename: name, data: blob }).catch(() => toast('Download declined or blocked')); return; } const dl0 = 0; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
 const base0 = () => (S.video || 'kick').replace(/\.[^.]+$/, '').replace(/[^\w\- ]+/g, ' ').trim();
 $('csvR').onclick = () => { const r = resText(); dl(base0() + ' results.csv', new Blob([r.map(x => x[0]).map(q).join(',') + '\n' + r.map(x => x[1]).map(q).join(',') + '\n'], { type: 'text/csv' })); };
 const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
@@ -1754,20 +1823,23 @@ window.kft3d = { picks: () => picks, sceneData: () => (SC = sceneData()), setT, 
 
 // ---------- kick library: strike pictures, snaps, steps, flights, body, numbers — a season's worth ----------
 {
-KLIB.libGet = (...a) => libGet(...a); KLIB.libPut = (...a) => libPut(...a); KLIB.strikeCands = (...a) => strikeCands(...a); KLIB.kickData = (...a) => kickData(...a); KLIB.libKeepClip = (...a) => libKeepClip(...a);
+KLIB.libGet = (...a) => libGet(...a); KLIB.localGet = (...a) => localGet(...a); KLIB.libPut = (...a) => libPut(...a); KLIB.strikeCands = (...a) => strikeCands(...a); KLIB.kickData = (...a) => kickData(...a); KLIB.libKeepClip = (...a) => libKeepClip(...a);
 const LK = 'kftLibrary';
 const col = (i, n) => n <= 6 ? ['#c8102e', '#1f6fd6', '#11865b', '#e08a00', '#7a3fd1', '#0aa3b5'][i] : `hsl(${Math.round(i * 137.5) % 360},70%,42%)`;
 // storage: IndexedDB (room for a season), falling back to localStorage
 const idb = () => new Promise((res, rej) => { try { const r = indexedDB.open('kftLibrary', 1); r.onupgradeneeded = () => r.result.createObjectStore('kicks', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
 const txp = (db, mode, fn) => new Promise((res, rej) => { const tx = db.transaction('kicks', mode), st = tx.objectStore('kicks'); const out = fn(st); tx.oncomplete = () => res(out instanceof IDBRequest ? out.result : out); tx.onerror = () => rej(tx.error); });
 let useLS = false;
-async function libGet() {
+async function libGet() { if (CLOUD.on) return cloudLibGet(); return localGet(); }
+async function cloudLibGet() { const s = await CLOUD.db.collection('kicks').get(); return s.docs.map(d => { const k = d.data(); return { ...k, pics: (k.pics || []).map(p => ({ ...p, src: p.asset ? blobUrl(p.asset) : p.src })) }; }).sort((a, b) => (a.when < b.when ? -1 : 1)); }
+async function localGet() {
   if (!useLS) { try { const db = await idb(); let old = []; try { old = JSON.parse(localStorage.getItem(LK) || '[]'); } catch {} if (old.length) { await txp(db, 'readwrite', st => old.forEach(k => st.put(k))); try { localStorage.removeItem(LK); } catch {} }
     const all = await new Promise((res, rej) => { const q = db.transaction('kicks').objectStore('kicks').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); return all.sort((a, b) => (a.when < b.when ? -1 : 1)); } catch { useLS = true; } }
   try { return JSON.parse(localStorage.getItem(LK) || '[]'); } catch { return []; } }
-async function libPut(arr) { if (!useLS) { try { const db = await idb(); await txp(db, 'readwrite', st => arr.forEach(k => st.put(k))); return true; } catch { useLS = true; } }
+async function libPut(arr) { if (CLOUD.on) { try { for (const k0 of arr) { const k = { ...k0, pics: [] }; for (const p of k0.pics || []) { if (p.asset) { k.pics.push({ kind: p.kind, asset: p.asset }); continue; } if (!p.src || !p.src.startsWith('data:')) continue; const bin = atob(p.src.split(',')[1]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); k.pics.push({ kind: p.kind, asset: await cloudUpload(new Blob([u], { type: 'image/jpeg' })) }); } const old = await CLOUD.db.doc('kicks/' + k.id).get(); const keep = old.exists ? old.data() : {}; ['stateId', 'clipW', 'clipT'].forEach(f => { if (keep[f] && !k[f]) k[f] = keep[f]; }); await CLOUD.db.doc('kicks/' + k.id).set(JSON.parse(JSON.stringify(k))); } return true; } catch (e) { toast('Could not save to your Claude library: ' + (e.message || e)); return false; } }
+  if (!useLS) { try { const db = await idb(); await txp(db, 'readwrite', st => arr.forEach(k => st.put(k))); return true; } catch { useLS = true; } }
   try { const L = JSON.parse(localStorage.getItem(LK) || '[]'); arr.forEach(k => { const i = L.findIndex(x => x.id === k.id); if (i >= 0) L[i] = k; else L.push(k); }); localStorage.setItem(LK, JSON.stringify(L)); return true; } catch { toast('The library is full in this browser — Export it, then delete some kicks'); return false; } }
-async function libDel(id) { try { ftx('clips', 'readwrite', st => st.delete(id)); } catch (e) {} if (!useLS) { try { const db = await idb(); await txp(db, 'readwrite', st => st.delete(id)); return; } catch { useLS = true; } } try { localStorage.setItem(LK, JSON.stringify(JSON.parse(localStorage.getItem(LK) || '[]').filter(k => k.id !== id))); } catch {} }
+async function libDel(id) { if (CLOUD.on) { try { const d = await CLOUD.db.doc('kicks/' + id).get(); if (d.exists) { const k = d.data(); await CLOUD.db.doc('kicks/' + id).delete(); for (const a of [k.stateId, k.clipW, k.clipT, ...(k.pics || []).map(p => p.asset)].filter(Boolean)) { try { await CLOUD.assets.delete(a); } catch (e) {} } } } catch (e) { toast('Could not delete from the library: ' + (e.message || e)); } return; } try { ftx('clips', 'readwrite', st => st.delete(id)); } catch (e) {} if (!useLS) { try { const db = await idb(); await txp(db, 'readwrite', st => st.delete(id)); return; } catch { useLS = true; } } try { localStorage.setItem(LK, JSON.stringify(JSON.parse(localStorage.getItem(LK) || '[]').filter(k => k.id !== id))); } catch {} }
 let cands = [], sel = new Set((() => { try { return JSON.parse(localStorage.getItem(LK + 'Sel') || '[]'); } catch { return []; } })()), sortKey = null, sortDir = 1, picKind = null;
 const saveSel = () => { try { localStorage.setItem(LK + 'Sel', JSON.stringify([...sel])); } catch {} };
 const crop = async (f, cx, cy, size) => { const bm = await liveBmpAny(f); const c = document.createElement('canvas'); c.width = c.height = 320; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 320, 320); x.drawImage(bm, cx - size / 2, cy - size / 2, size, size, 0, 0, 320, 320); return c.toDataURL('image/jpeg', 0.8); };
@@ -1816,23 +1888,23 @@ $('libAdd').onclick = async () => { if (!SRC) { toast('Record or load a kick fir
 $('libThumbs').onclick = e => { const f = e.target.closest('figure'); if (!f) return; const c = cands[+f.dataset.i]; c.on = !c.on; f.classList.toggle('on', c.on); };
 $('libCancel').onclick = () => $('mAdd').hidden = true;
 // a library kick keeps its video: a pointer to the play kept in the site, or the clip's own frames
-async function libKeepClip(k) { try { const rec = { id: k.id, S: JSON.stringify(S), name: k.name };
+async function libKeepClip(k) { if (CLOUD.on) { try { return await cloudKeepClip(k); } catch (e) { return 'Saved the numbers, but the clip and clicks could not be uploaded (' + (e.message || e) + ').'; } } try { const rec = { id: k.id, S: JSON.stringify(S), name: k.name };
     if (S.gf && S.gf.key && GF.wide) { const pid = filmId(GF.wide) + '|' + S.gf.key, have = await ftx('plays', 'readonly', st => st.get(pid)); if (have) { rec.film = filmId(GF.wide); rec.key = S.gf.key; await ftx('clips', 'readwrite', st => st.put(rec)); return null; } }
     if (SRC && SRC.kind === 'live' && SRC.frames && SRC.frames.every(f => f.blob)) { rec.frames = SRC.frames.map(f => ({ t: f.t, blob: f.blob })); await ftx('clips', 'readwrite', st => st.put(rec)); return null; }
     return 'Saved the numbers — the video of this kick couldn\'t be kept (it was loaded as a video file). Load it through Game film or Watch screen to keep the clip with the kick.'; } catch (e) { return 'Saved the numbers, but the browser refused to keep the clip (' + (e.message || e) + ').'; } }
-async function libOpenKick(id) { let rec; try { rec = await ftx('clips', 'readonly', st => st.get(id)); } catch (e) {} if (!rec) { toast('This kick was saved before kicks kept their video — open its session file or film instead.'); return; }
+async function libOpenKick(id) { if (CLOUD.on) { try { await cloudOpenKick(id); } catch (e) { toast('Could not open the kick: ' + (e.message || e)); } return; } let rec; try { rec = await ftx('clips', 'readonly', st => st.get(id)); } catch (e) {} if (!rec) { toast('This kick was saved before kicks kept their video — open its session file or film instead.'); return; }
   $('mLib') && ($('mLib').hidden = true);
   if (rec.film) { await filmOpen(rec.film); const i = gfPairs().findIndex(q => gfKey(q) === rec.key); if (i < 0) { toast('That play is no longer in the saved film.'); return; } GF.saved[rec.key] = { S: rec.S, keep: (GF.saved[rec.key] || {}).keep || null }; $('mGF').hidden = true; await gfOpen(i); return; }
   await loadClip(rec.frames.map(f => ({ ...f })), rec.name); const sv = JSON.parse(rec.S); S = sv; trimHist = []; for (const k in camCache) delete camCache[k]; bindAll(); await seek(0); render(); toast(`Opened "${rec.name}" from the library.`); }
-$('libSave').onclick = async () => { const k = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: $('libName').value.trim() || 'Kick', kicker: $('libKicker').value.trim(), snapper: $('libSnapper').value.trim(), holder: $('libHolder').value.trim(), game: $('libGame').value.trim(), result: $('libResult').value, when: new Date().toISOString(), pics: cands.filter(c => c.on).map(c => ({ kind: c.kind, src: c.src })), ...kickData() };
+$('libSave').onclick = async () => { const k = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: $('libName').value.trim() || 'Kick', kicker: $('libKicker').value.trim(), snapper: $('libSnapper').value.trim(), holder: $('libHolder').value.trim(), game: $('libGame').value.trim(), result: $('libResult').value, seasonTag: localStorage.getItem('kftSeason') || `${new Date().getFullYear()} In-season`, when: new Date().toISOString(), pics: cands.filter(c => c.on).map(c => ({ kind: c.kind, src: c.src })), ...kickData() };
   ['kicker', 'snapper', 'holder'].forEach(r => { if (k[r]) { S[r] = k[r]; rememberPlayer(r, k[r]); } }); bindAll();
   if (await libPut([k])) { loadLibK(); libKeepClip(k).then(m => m && toast(m)); sel.add(k.id); saveSel(); $('mAdd').hidden = true; const n = (await libGet()).length; toast(`Saved to the library (${n} kick${n > 1 ? 's' : ''}). Compare kicks shows them side by side.`); } };
 const fx = (v, dg) => { const t = v.toFixed(dg); return /^-0(\.0+)?$/.test(t) ? t.slice(1) : t; }, fmtN = (v, dg) => v == null || v === '' ? '—' : typeof v === 'number' ? fx(v, dg) : esc(String(v));
 async function drawCompare() {
-  const L = await libGet(), fK = $('cfKicker').value, fS = $('cfSnapper').value, fH = $('cfHolder').value, fT = $('cfType').value, fQ = $('cfText').value.trim().toLowerCase();
-  const opt = (id, lab, key, cur0) => { const v = [...new Set(L.map(k => k[key]).filter(Boolean))].sort(); $(id).innerHTML = `<option value="">${lab}</option>` + v.map(n => `<option ${n === cur0 ? 'selected' : ''}>${esc(n)}</option>`).join(''); }; opt('cfSnapper', 'All snappers', 'snapper', fS); opt('cfHolder', 'All holders', 'holder', fH);
+  const L = await libGet(), fK = $('cfKicker').value, fS = $('cfSnapper').value, fH = $('cfHolder').value, fT = $('cfType').value, fSe = $('cfSeason').value, fQ = $('cfText').value.trim().toLowerCase();
+  const opt = (id, lab, key, cur0) => { const v = [...new Set(L.map(k => k[key]).filter(Boolean))].sort(); $(id).innerHTML = `<option value="">${lab}</option>` + v.map(n => `<option ${n === cur0 ? 'selected' : ''}>${esc(n)}</option>`).join(''); }; opt('cfSnapper', 'All snappers', 'snapper', fS); opt('cfSeason', 'All seasons', 'seasonTag', fSe); opt('cfHolder', 'All holders', 'holder', fH);
   const kickers = [...new Set(L.map(k => k.kicker).filter(Boolean))].sort(); $('cfKicker').innerHTML = '<option value="">All kickers / punters</option>' + kickers.map(k => `<option ${k === fK ? 'selected' : ''}>${esc(k)}</option>`).join('');
-  const shown = L.filter(k => (!fK || k.kicker === fK) && (!fS || k.snapper === fS) && (!fH || k.holder === fH) && (!fT || k.kType === fT) && (!fQ || `${k.name} ${k.game || ''} ${k.result || ''}`.toLowerCase().includes(fQ)));
+  const shown = L.filter(k => (!fK || k.kicker === fK) && (!fS || k.snapper === fS) && (!fH || k.holder === fH) && (!fT || k.kType === fT) && (!fSe || (k.seasonTag || '') === fSe) && (!fQ || `${k.name} ${k.game || ''} ${k.result || ''}`.toLowerCase().includes(fQ)));
   $('libList').innerHTML = shown.length ? shown.map(k => `<label><input type="checkbox" data-id="${k.id}" ${sel.has(k.id) ? 'checked' : ''}> <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k.name)}</span><small style="color:#666">${esc([k.kicker, k.snapper && 'SN ' + k.snapper, k.holder && 'H ' + k.holder, k.game, k.result].filter(Boolean).join(' · '))}</small><small style="color:#999">${new Date(k.when).toLocaleDateString()}</small><span style="flex:1"></span><button data-open="${k.id}" title="Open this kick's video and clicks" style="min-height:22px;padding:0 6px">Open</button><button data-del="${k.id}" title="Delete from the library" style="min-height:22px;padding:0 6px">✕</button></label>`).join('') : `<i>${L.length ? 'No kicks match the filters.' : 'The library is empty. Work through a kick, then press Add to library.'}</i>`;
   $('cfCount').textContent = `${L.filter(k => sel.has(k.id)).length} selected of ${L.length}`;
   const K = L.filter(k => sel.has(k.id)); if (!K.length) { $('libView').innerHTML = ''; return; }
@@ -1892,13 +1964,13 @@ async function drawCompare() {
 }
 $('libCmp').onclick = () => { $('mLib').hidden = false; drawCompare(); };
 $('libClose').onclick = () => $('mLib').hidden = true;
-['cfKicker', 'cfSnapper', 'cfHolder', 'cfType'].forEach(id => $(id).onchange = drawCompare); $('cfText').oninput = drawCompare;
-$('cfAll').onclick = async () => { const L = await libGet(), fK = $('cfKicker').value, fS = $('cfSnapper').value, fH = $('cfHolder').value, fT = $('cfType').value, fQ = $('cfText').value.trim().toLowerCase(); L.filter(k => (!fK || k.kicker === fK) && (!fS || k.snapper === fS) && (!fH || k.holder === fH) && (!fT || k.kType === fT) && (!fQ || `${k.name} ${k.game || ''} ${k.result || ''}`.toLowerCase().includes(fQ))).forEach(k => sel.add(k.id)); saveSel(); drawCompare(); };
+['cfKicker', 'cfSnapper', 'cfHolder', 'cfType', 'cfSeason'].forEach(id => $(id).onchange = drawCompare); $('cfText').oninput = drawCompare;
+$('cfAll').onclick = async () => { const L = await libGet(), fK = $('cfKicker').value, fS = $('cfSnapper').value, fH = $('cfHolder').value, fT = $('cfType').value, fSe = $('cfSeason').value, fQ = $('cfText').value.trim().toLowerCase(); L.filter(k => (!fK || k.kicker === fK) && (!fS || k.snapper === fS) && (!fH || k.holder === fH) && (!fT || k.kType === fT) && (!fSe || (k.seasonTag || '') === fSe) && (!fQ || `${k.name} ${k.game || ''} ${k.result || ''}`.toLowerCase().includes(fQ))).forEach(k => sel.add(k.id)); saveSel(); drawCompare(); };
 $('cfNone').onclick = () => { sel.clear(); saveSel(); drawCompare(); };
 $('libView').onclick = e => { const s = e.target.closest('[data-sort]'); if (s) { if (sortKey === s.dataset.sort) sortDir = -sortDir; else { sortKey = s.dataset.sort; sortDir = 1; } drawCompare(); return; } const pk = e.target.closest('[data-pk]'); if (pk) { picKind = pk.dataset.pk; drawCompare(); } };
 $('libList').onclick = async e => { const op = e.target.closest('[data-open]'); if (op) { e.preventDefault(); libOpenKick(op.dataset.open); return; } const del = e.target.closest('[data-del]'); if (del) { e.preventDefault(); const k = (await libGet()).find(x => x.id === del.dataset.del); if (k && confirm(`Delete "${k.name}" from the library?`)) { await libDel(k.id); sel.delete(k.id); saveSel(); drawCompare(); } } };
 $('libList').onchange = e => { const c = e.target.closest('[data-id]'); if (!c) return; if (c.checked) sel.add(c.dataset.id); else sel.delete(c.dataset.id); saveSel(); drawCompare(); };
-$('libExp').onclick = async () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ kftLibrary: await libGet(), kftLearn: learnGet(), kftPlayers: players() })], { type: 'application/json' })); a.download = `Kick library ${new Date().toISOString().slice(0, 10)}.json`; a.click(); };
+$('libExp').onclick = async () => dl(`Kick library ${new Date().toISOString().slice(0, 10)}.json`, new Blob([JSON.stringify({ kftLibrary: await libGet(), kftLearn: learnGet(), kftPlayers: players() })], { type: 'application/json' }));
 window.kftImportLib = async d => { if (d.kftLearn) { const L = learnGet(); Object.entries(d.kftLearn).forEach(([k, arr]) => { const have = new Set((L[k] || []).map(q => q.t)); L[k] = [...(L[k] || []), ...arr.filter(q => !have.has(q.t))].slice(-300); }); learnPut(L); } if (d.kftPlayers) Object.entries(d.kftPlayers).forEach(([r, arr]) => arr.slice().reverse().forEach(n => rememberPlayer(r, n))); const add = (d.kftLibrary || []).filter(k => k && k.id), L = await libGet(), ids = new Set(L.map(k => k.id)), nw = add.filter(k => !ids.has(k.id)); if (await libPut(nw)) { toast(`Imported ${nw.length} kick${nw.length === 1 ? '' : 's'} into the library`); if (!$('mLib').hidden) drawCompare(); } };
 $('libImp').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 40e6) { $('mLib').hidden = true; openSessionFile(f); return; } try { const d = JSON.parse(await f.text()); if (!d.kftLibrary) { $('mLib').hidden = true; openSessionFile(f); return; } window.kftImportLib(d); } catch { toast('That is not a kick library file'); } };
 document.addEventListener('keydown', e => { if (!$('mLib').hidden || !$('mAdd').hidden) { if (e.key === 'Escape') { $('mLib').hidden = true; $('mAdd').hidden = true; } if (!['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) e.stopImmediatePropagation(); } }, true);
