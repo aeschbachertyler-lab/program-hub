@@ -1104,7 +1104,23 @@ async function gfExtract(x, label, base, v = x.src.v, quiet = false) {
 GF.cache = new Map(); GF.pre = Promise.resolve();
 function gfPrepVideo(src) { if (!src.vp) { src.vp = document.createElement('video'); src.vp.muted = true; src.vp.preload = 'auto'; src.vp.playsInline = true; src.vp.src = src.v.src; } return src.vp; }
 const gfKey = q => q && q.w ? q.w.p.ta.toFixed(2) : '';
-function gfFetch(i, bg) { const q = gfPairs()[i]; if (!q || !q.w) return null; const key = gfKey(q); if (GF.cache.has(key)) return GF.cache.get(key);
+// DVSport clips run 15–50 s each; only the kick itself (snap to landing) is pulled, so a play loads in seconds instead of minutes
+GF.win = GF.win || {};
+const gfNarrow = (x, w) => w ? { ...x, p: { ...x.p, ta: w[0], tb: w[1], lo: w[0], hi: w[1] } } : x;
+const gfKickLen = i => { try { const g = CLOUD.games.length ? gfPbpG() : null, k = g && g.kicks[i]; return k && (k.kind === 'FG' || k.kind === 'PAT') ? 4.5 : 8; } catch (e) { return 8; } };
+function gfPickWin(x, label, len) { return new Promise(done => { const F = x.src; if (!F.file || x.p.tb - x.p.ta <= len + 2) { done(null); return; }
+  const box = $('gfWin'), v = $('gfWinV'); if (!F.pvUrl) F.pvUrl = URL.createObjectURL(F.file); if (v.src !== F.pvUrl) v.src = F.pvUrl;
+  $('gfWinT').textContent = label; $('gfWinN').textContent = `Scrub or play to just before the snap, then press Snap is here (S). Only ${len} s from there is pulled. Clip is ${(x.p.tb - x.p.ta).toFixed(0)} s long.`;
+  const a = x.p.ta, b = x.p.tb, bar = $('gfWinR'); bar.min = a; bar.max = b; bar.step = 0.05; bar.value = a; const go = () => { v.currentTime = a; }; v.readyState >= 1 ? go() : v.addEventListener('loadedmetadata', go, { once: true });
+  const tick = () => { if (v.currentTime > b) { v.pause(); v.currentTime = b; } if (v.currentTime < a - 0.2) v.currentTime = a; bar.value = v.currentTime; $('gfWinC').textContent = (v.currentTime - a).toFixed(1) + ' s'; };
+  v.ontimeupdate = tick; bar.oninput = () => { v.pause(); v.currentTime = +bar.value; };
+  const end = w => { v.pause(); v.ontimeupdate = null; box.hidden = true; removeEventListener('keydown', key, true); done(w); };
+  const snap = () => { const t = v.currentTime; end([Math.max(a, t - 1), Math.min(b, t - 1 + len + 1)]); };
+  const key = e => { if (box.hidden) return; if (e.key === 's' || e.key === 'S') { e.preventDefault(); e.stopPropagation(); snap(); } else if (e.key === ' ') { e.preventDefault(); e.stopPropagation(); v.paused ? v.play() : v.pause(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); v.pause(); v.currentTime += (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 1 : 1 / 30); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end('cancel'); } };
+  addEventListener('keydown', key, true); $('gfWinSnap').onclick = snap; $('gfWinAll').onclick = () => end(null); $('gfWinX').onclick = () => end('cancel'); $('gfWinPlay').onclick = () => v.paused ? v.play() : v.pause(); box.hidden = false; }); }
+function gfFetch(i, bg) { const q0 = gfPairs()[i]; if (!q0 || !q0.w) return null; const key = gfKey(q0); if (GF.cache.has(key)) return GF.cache.get(key);
+  const W = GF.win[key]; if (!W && !q0.w.src.stored && q0.w.src.file && (q0.w.p.tb - q0.w.p.ta > gfKickLen(i) + 2 || (q0.t && q0.t.p.tb - q0.t.p.ta > gfKickLen(i) + 2))) { if (bg) return null; }
+  const q = { ...q0, w: gfNarrow(q0.w, W && W.w), t: q0.t ? gfNarrow(q0.t, W && W.t) : null };
   const job = async () => { if (q.w.src.stored || !q.w.src.file) { const R = await storedPlay(q); if (!R || !R.w) throw new Error('This play was not kept in the site — pick the film file again to pull it.');
       const xs = (seg, p) => ({ src: { mp4: seg, file: seg.blob, fps: null }, p }); const wx = xs(R.w, R.wp), wf = await gfExtractMP4(wx, `Play ${i + 1} wide`, 0, bg), tf = R.t ? await gfExtractMP4(xs(R.t, R.tp), `Play ${i + 1} tight`, wf.length + 2, bg) : []; return { wf, tf, fps: wx.src.fps }; }
     const vw_ = bg ? gfPrepVideo(q.w.src) : q.w.src.v; if (bg && vw_.readyState < 2) await new Promise(r => { vw_.onloadeddata = r; setTimeout(r, 4000); });
@@ -1115,7 +1131,8 @@ function gfFetch(i, bg) { const q = gfPairs()[i]; if (!q || !q.w) return null; c
   const P = gfPairs(), keepK = new Set([i - 1, i, i + 1].map(j => gfKey(P[j]))); for (const k of [...GF.cache.keys()]) if (!keepK.has(k) && GF.cache.size > 3) GF.cache.delete(k);
   return pr; }
 async function gfOpen(i) { const P = gfPairs(), q = P[i]; if (!q || GF.busy) return; GF.busy = true; $('mGF').hidden = true;
-  try { stopPreview && stopPreview(); if (S.gf && SRC && SRC.frames && S.gf.key) GF.saved[S.gf.key] = { S: JSON.stringify(S), keep: SRC.frames.map(f => f.k) }; if (!q.w) return; const key = gfKey(q), ready = GF.cache.has(key); if (ready) toast(`Play ${i + 1}: opening…`); let got; try { got = await gfFetch(i, false); } catch (e) { toast(e.message || String(e)); return; } if (!got) return; const wf = got.wf, tf = got.tf; q.w.src.fps = got.fps || q.w.src.fps;
+  try { stopPreview && stopPreview(); if (S.gf && SRC && SRC.frames && S.gf.key) GF.saved[S.gf.key] = { S: JSON.stringify(S), keep: SRC.frames.map(f => f.k) }; if (!q.w) return; const key = gfKey(q), ready = GF.cache.has(key); if (ready) toast(`Play ${i + 1}: opening…`);
+    if (!ready && !GF.win[key] && !GF.saved[key] && !q.w.src.stored && q.w.src.file) { const len = gfKickLen(i); const w = await gfPickWin(q.w, `Play ${i + 1} — wide: find the snap`, len); if (w === 'cancel') { $('mGF').hidden = false; return; } const t = q.t ? await gfPickWin(q.t, `Play ${i + 1} — tight: find the snap`, len) : null; if (t === 'cancel') { $('mGF').hidden = false; return; } GF.win[key] = { w, t }; } let got; try { got = await gfFetch(i, false); } catch (e) { toast(e.message || String(e)); return; } if (!got) return; const wf = got.wf, tf = got.tf; q.w.src.fps = got.fps || q.w.src.fps;
     const name = `${GF.wide.name} · play ${i + 1}`; if (!q.w) return; await loadClip(wf.concat(tf), name);
     S.cuts = tf.length ? [wf.length] : []; S.fps = q.w.src.fps; $('fps').value = S.fps; S.fpsSure = true; S.timeBy = 'frames'; $('timeBy').value = 'frames'; S.capInfo = null;
     S.gf = { i, key, n: P.length, wide: GF.wide.name, tight: GF.tight ? GF.tight.name : null };
